@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from config import Config
 from database import addresses, domains
 from plans import is_premium
-from security import contact_address, login_required, now_utc, parse_object_id, rate_limited, to_iso
+from security import contact_address, login_required, official_addresses, now_utc, parse_object_id, rate_limited, to_iso
 
 domains_bp = Blueprint("domains", __name__, url_prefix="/api/domains")
 
@@ -69,7 +69,9 @@ def allowed_from_addresses(user):
     """All addresses this user may send from: their main address + their custom ones."""
     emails = [user["email"]] + list(user.get("aliases", []))
     if user.get("role") == "admin":
-        emails.append(contact_address())  # admins can reply as support@domailit.com
+        # Admins can write as the team: support@ first, then team@, hello@, …
+        official = official_addresses()
+        emails += [contact_address()] + sorted(official - {contact_address()})
     emails += [a["email"] for a in addresses.find({"user_id": user["_id"]}).sort("email", 1)]
     return emails
 

@@ -925,3 +925,20 @@ code, kbd { font-family: var(--font-mono); font-size: .9em; }
 .plan-list li { display: flex; gap: 8px; align-items: center; }
 .plan-list .i { color: #2E9D57; }
 .plan-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+
+/* Manual Binance payment (Settings → Plan) */
+.pay-title { display: block; margin: 4px 0 10px; font-weight: 700; color: var(--text); }
+.pay-choose { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pay-opt { padding: 9px 14px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.pay-opt.active { border-color: #1D9BF0; background: rgba(29,155,240,.10); color: #1576C2; }
+:root[data-theme="dark"] .pay-opt.active { color: #8CCBFA; background: rgba(29,155,240,.18); }
+.pay-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 10px; color: var(--text-2); line-height: 1.5; }
+.pay-steps strong { color: var(--text); }
+.pay-id { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; vertical-align: middle; }
+.pay-id code { padding: 4px 10px; border-radius: 8px; background: var(--bg-2, rgba(0,0,0,.05)); border: 1px solid var(--border); font-size: 1rem; font-weight: 700; color: var(--text); letter-spacing: .03em; }
+.pay-form { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pay-form .input { flex: 1 1 220px; min-width: 0; }
+.pay-pending { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 16px; border-radius: 14px; border: 1px solid rgba(29,155,240,.35); background: rgba(29,155,240,.07); }
+.pay-pending > .i { color: #1D9BF0; flex: none; margin-top: 2px; }
+.pay-pending p { margin: 4px 0 0; color: var(--text-2); font-size: .92rem; }
+.pay-rejected { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: rgba(229,72,77,.08); border: 1px solid rgba(229,72,77,.3); color: var(--text); font-size: .9rem; }

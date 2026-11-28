@@ -73,7 +73,7 @@ async function reloadProfile() {
 function nameModal(u) {
   recoveryModal({
     title: "Your name",
-    intro: "People see this next to your address, e.g. \u201cNimra Noor\u201d. Leave it empty to show only your address.",
+    intro: "People see this next to your address, e.g. \u201cEmma Clarke\u201d. Leave it empty to show only your address.",
     fields: [{ key: "name", label: "Name", placeholder: "Your full name", value: u.display_name || "" }],
     onSave: async (inputs) => {
       const name = inputs.name.value.trim();
@@ -624,12 +624,20 @@ async function renderPlan() {
     month.addEventListener("click", () => startCheckout("month", month));
     year.addEventListener("click", () => startCheckout("year", year));
     buttons.append(month, year);
-    offer.append(list, buttons,
-      el("p", "hint", p.payments_ready
-        ? "You pay with your Binance account (USDT). No card needed, and nothing renews by itself."
-        : "Payments open soon."));
-    if (!p.payments_ready) { month.disabled = year.disabled = true; }
+    if (p.payments_ready) {
+      offer.append(list, buttons,
+        el("p", "hint", "You pay with your Binance account (USDT). No card needed, and nothing renews by itself."));
+    } else if (p.manual && p.manual.ready) {
+      offer.append(list, manualPay(p, false));
+    } else {
+      month.disabled = year.disabled = true;
+      offer.append(list, buttons, el("p", "hint", "Payments open soon."));
+    }
     rows.append(offer);
+  } else if (p.premium_until && !p.payments_ready && p.manual && p.manual.ready) {
+    const more = el("div", "plan-offer");
+    more.append(el("strong", "pay-title", "Add more time"), manualPay(p, true));
+    rows.append(more);
   } else if (p.premium_until) {
     const extend = el("div", "plan-buttons");
     const month = el("button", "btn", "Add 1 month · $1");
@@ -642,6 +650,91 @@ async function renderPlan() {
     rows.append(extend);
   }
   box.replaceChildren(rows);
+}
+
+// Manual payment: send USDT to our Binance ID (Binance Pay), then paste the Order ID.
+// The team checks it and turns Premium on (Admin console → Payments).
+function manualPay(p, extending) {
+  if (p.pending) {
+    const box = el("div", "pay-pending");
+    const text = el("div");
+    const sent = p.pending.created_at
+      ? new Date(p.pending.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    text.append(
+      el("strong", null, "We're checking your payment"),
+      el("p", null, p.pending.amount + " USDT · Order ID " + p.pending.order_id + (sent ? " · sent " + sent : "")),
+      el("p", null, (extending ? "Your extra time" : "Premium") + " starts as soon as we confirm it, usually within a few hours. You'll get an email in your DoMailit inbox.")
+    );
+    box.append(icon("clock"), text);
+    return box;
+  }
+
+  const wrap = el("div", "manual-pay");
+  if (p.last_rejected) {
+    wrap.append(el("p", "pay-rejected", "We couldn't confirm your last payment (Order ID " + p.last_rejected.order_id + "): "
+      + (p.last_rejected.reason || "no reason given") + ". Check the Order ID and send it again, or reply to our email."));
+  }
+
+  let period = "month";
+  const amount = el("strong", null, p.prices.month.amount.replace(".00", ""));
+  const choose = el("div", "pay-choose");
+  [["month", "1 month · $1"], ["year", "1 year · $10 (2 months free)"]].forEach(([key, label]) => {
+    const b = el("button", "pay-opt" + (key === period ? " active" : ""), label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", key === period ? "true" : "false");
+    b.addEventListener("click", () => {
+      period = key;
+      choose.querySelectorAll(".pay-opt").forEach((x) => {
+        const on = x === b;
+        x.classList.toggle("active", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      amount.textContent = p.prices[key].amount.replace(".00", "");
+    });
+    choose.append(b);
+  });
+
+  const steps = el("ol", "pay-steps");
+  const s1 = el("li");
+  s1.append("Open the Binance app and go to ", el("strong", null, "Pay → Send"), ".");
+  const s2 = el("li");
+  const idRow = el("span", "pay-id");
+  idRow.append(el("code", null, p.manual.pay_id), copyButton(p.manual.pay_id));
+  s2.append("Choose ", el("strong", null, "Binance ID"), " and send to ", idRow, " (the name shown is DoMailit).");
+  const s3 = el("li");
+  s3.append("Amount: ", amount, " USDT. In the note, write your username: ", el("strong", null, Shell.user.username), ".");
+  const s4 = el("li");
+  s4.append("After paying, open the payment in ", el("strong", null, "Pay → History"), " and copy its ", el("strong", null, "Order ID"), ".");
+  steps.append(s1, s2, s3, s4);
+
+  const form = el("form", "pay-form");
+  const input = el("input", "input");
+  input.placeholder = "Paste the Binance Order ID";
+  input.autocomplete = "off";
+  input.maxLength = 60;
+  input.setAttribute("aria-label", "Binance Order ID");
+  const send = el("button", "btn btn-primary", "I've paid · send for checking");
+  send.type = "submit";
+  form.append(input, send);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const orderId = input.value.replace(/\s+/g, "");
+    if (!orderId) { input.focus(); return; }
+    send.disabled = true;
+    try {
+      await api("/api/premium/manual", { method: "POST", body: { period, order_id: orderId } });
+      toast("Thanks! We're checking your payment and will email you soon.", "success");
+      renderPlan();
+    } catch (err) {
+      toast(err.message, "error");
+      send.disabled = false;
+    }
+  });
+
+  wrap.append(el("p", "pay-title", extending ? "Pay with Binance to add more time" : "Pay with Binance (USDT)"),
+    choose, steps, form,
+    el("p", "hint", "We check every payment by hand, usually within a few hours. Nothing renews by itself."));
+  return wrap;
 }
 
 // Back from Binance Pay: settings.html?premium=<order no> (or =cancelled)

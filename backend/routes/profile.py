@@ -71,7 +71,11 @@ def update_profile():
     data = request.get_json(silent=True) or {}
     changes = {}
     if "display_name" in data:
-        changes["display_name"] = clean_display_name(data.get("display_name")) or None
+        name = clean_display_name(data.get("display_name")) or None
+        squashed = "".join(ch for ch in (name or "").lower() if ch.isalnum())
+        if name and g.user.get("role") != "admin" and ("domailit" in squashed or "mailspace" in squashed):
+            return error("This name is kept for the DoMailit team. Please choose another one.")
+        changes["display_name"] = name
     if "show_online" in data:
         if not isinstance(data["show_online"], bool):
             return error("show_online must be true or false.")

@@ -29,7 +29,7 @@ class MessageRow extends StatelessWidget {
     final unread = !m.isRead;
     final who = showRecipient
         ? 'To: ${m.to.isEmpty ? '(no recipient)' : m.to.join(', ')}'
-        : (m.fromName ?? m.from); // real name ("Fahad Imtiaz") when we know it
+        : (m.fromName ?? m.from); // real name ("Emma Clarke") when we know it
     final weight = unread ? FontWeight.w700 : FontWeight.w400;
 
     return Material(
@@ -121,7 +121,7 @@ class MessageRow extends StatelessWidget {
   }
 
   /// "sarah@domailit.com" → "SA"
-  /// "Fahad Imtiaz" → "FI"
+  /// "Emma Clarke" → "EC"
   static String initialsOfName(String name) {
     final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return '?';

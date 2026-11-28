@@ -18,8 +18,13 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._]{3,20}$")
 # Addresses DoMailit itself uses — nobody may sign up with them
-RESERVED_USERNAMES = {"support", "admin", "administrator", "calls", "alerts", "noreply", "no-reply",
-                      "postmaster", "abuse", "security", "help", "info", "contact", "team", "webmaster"}
+RESERVED_USERNAMES = {"support", "admin", "administrator", "calls", "alerts", "noreply", "no-reply", "no_reply",
+                      "postmaster", "abuse", "security", "help", "info", "contact", "team", "webmaster",
+                      "hello", "billing", "payments", "sales", "privacy", "legal", "press", "news",
+                      "official", "staff", "moderator", "mod", "system", "root", "mailer", "notifications",
+                      "verify", "verified", "account", "accounts", "owner", "founder", "ceo"}
+# Names that look like DoMailit itself are kept for the team, in any form (do.mailit, domailit_help, …)
+RESERVED_WORDS = ("domailit", "mailspace")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ACCOUNT_DAYS = {"regular": None, "temp15": 15, "temp30": 30}
 TERMS_VERSION = "2026-11-29"  # change when terms.html / privacy.html change a lot
@@ -123,7 +128,9 @@ def username_problem(username):
         return "invalid"
     # A renamed account keeps its old address, so nobody else can take it
     taken_email = f"{username}@{Config.MAIL_DOMAIN}"
-    if username in RESERVED_USERNAMES or taken_email == contact_address() \
+    plain = username.replace(".", "").replace("_", "")
+    if username in RESERVED_USERNAMES or plain in RESERVED_USERNAMES \
+            or any(word in plain for word in RESERVED_WORDS) or taken_email == contact_address() \
             or users.find_one({"$or": [{"username": username}, {"old_usernames": username},
                                        {"old_emails": taken_email}, {"aliases": taken_email}]},
                               {"_id": 1}):
@@ -238,6 +245,8 @@ def login():
         note_attempt(ip_key, 900)
         note_attempt(account_key, 900)
         return error("Wrong username/email or password.", 401)
+    if user.get("status") == "suspended":
+        return error(f"This account has been suspended. If you think this is a mistake, write to {contact_address()}.", 403)
     if user.get("status") != "active" or is_expired(user):
         return error("This account has expired and can no longer be used.", 403)
 

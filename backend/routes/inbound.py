@@ -82,7 +82,7 @@ def store_inbound_attachments(email_id, html=""):
 
 def sender_of(full, data):
     """(address, name) of the sender. Resend's "from" is only the address; the
-    name ("Fahad Imtiaz") is in the original From header: "Fahad Imtiaz <x@gmail.com>"."""
+    name ("Emma Clarke") is in the original From header: "Emma Clarke <x@gmail.com>"."""
     headers = full.get("headers") or {}
     raw = ""
     if isinstance(headers, dict):

@@ -16,7 +16,7 @@ from push import notify, notify_new_mail
 from email_service import ExternalSendError, external_sending_ready, send_external
 from safety import check_message
 from plans import is_premium, max_file_bytes, storage_limit_bytes, storage_used, verified_emails, verified_kind
-from security import active_user_by_email, blocked_by, team_members, is_expired, login_required, now_utc, parse_object_id, to_iso
+from security import active_user_by_email, blocked_by, official_addresses, official_sender_name, team_members, is_expired, login_required, now_utc, parse_object_id, to_iso
 
 messages_bp = Blueprint("messages", __name__, url_prefix="/api")
 
@@ -86,7 +86,7 @@ def list_item(entry):
         "is_read": entry["is_read"],
         "is_starred": entry["is_starred"],
         "has_attachments": entry["has_attachments"],
-        "from_name": entry.get("from_name"),   # "Fahad Imtiaz" (None = only the address is known)
+        "from_name": entry.get("from_name"),   # "Emma Clarke" (None = only the address is known)
     }
 
 
@@ -410,6 +410,9 @@ def send_message():
     # You may only send from your own addresses
     if from_email not in allowed_from_addresses(me):
         return error("You can't send from that address.")
+    # Writing as the team (admins only): the name is the team's, not yours
+    sender_name = official_sender_name(from_email) if from_email in official_addresses() \
+        else (me.get("display_name") or None)
 
     if not to_emails:
         return error("Add at least one recipient.")
@@ -471,7 +474,7 @@ def send_message():
             files_for_provider = [
                 (a["filename"], attachment_files.get(a["file_id"]).read()) for a in attachments
             ]
-            external_id = send_external(from_email, me.get("display_name") or me["username"], external, subject, body, files_for_provider)
+            external_id = send_external(from_email, sender_name or me["username"], external, subject, body, files_for_provider)
         except ExternalSendError as exc:
             delete_files(attachments)
             return error(f"Could not send to {', '.join(external)}: {exc}", 502)
@@ -495,7 +498,7 @@ def send_message():
 
         shared = {
             "message_id": message_id, "from_email": from_email, "to_emails": to_emails,
-            "from_name": me.get("display_name") or None,
+            "from_name": sender_name,
             "subject": subject, "snippet": make_snippet(body),
             "search_text": make_search_text(from_email, to_emails, subject, body),
             "has_attachments": bool(attachments), "is_starred": False, "created_at": now,

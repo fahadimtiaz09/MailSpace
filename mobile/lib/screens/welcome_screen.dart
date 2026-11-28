@@ -67,7 +67,7 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          'PROFESSIONAL EMAIL HOSTING',
+                          'FREE EMAIL · CALLS BUILT IN',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -77,7 +77,7 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Professional email, on your own domain.',
+                          'Free email, with calls built in.',
                           style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ],
@@ -88,7 +88,7 @@ class WelcomeScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
                     child: Text(
                       'Your own @domailit.com address in seconds. '
-                      'Connect a domain whenever you\'re ready.',
+                      'Works with Gmail, Outlook and everyone else.',
                       style: TextStyle(fontSize: 15, height: 1.5, color: AppColors.muted),
                     ),
                   ),
@@ -97,12 +97,12 @@ class WelcomeScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                     child: Column(
                       children: [
-                        _feature(Icons.language, 'Your own domain',
-                            'Create addresses on a domain you own, like info@yourbusiness.com.'),
+                        _feature(Icons.videocam_outlined, 'Calls from any email',
+                            'Voice or video call the person who wrote to you, in one tap.'),
                         _feature(Icons.inbox_outlined, 'A calmer inbox',
                             'Folders, search, stars and attachments — clean and simple.'),
-                        _feature(Icons.lock_outline, 'Secure & private',
-                            'Hashed passwords and plain-text reading. Free to start.'),
+                        _feature(Icons.lock_outline, 'Privacy controls',
+                            'Turn off forwarding, guard copying and get screenshot alerts.'),
                       ],
                     ),
                   ),

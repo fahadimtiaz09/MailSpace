@@ -1020,3 +1020,15 @@
 .btn-premium-sm:hover { background: rgba(29,155,240,.14); }
 .btn-premium-sm .vbadge { margin-left: 0; }
 [data-theme="dark"] .btn-premium-sm { color: #8CCBFA; }
+
+/* Admin console → Users → Manage */
+.manage-block { padding: 16px 24px; border-top: 1px solid var(--border); }
+.modal-head + .manage-block { margin-top: 16px; }
+.manage-block h3 { margin: 0 0 4px; font-size: 1rem; }
+.manage-block .sub { margin: 0 0 12px; }
+.manage-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.manage-row .input { flex: 1 1 200px; min-width: 0; }
+.manage-row select.input { flex: 0 1 160px; }
+.danger-zone h3 { color: var(--error-text, #C9373C); }
+.plan-cell { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.plan-cell .vbadge { margin-left: 0; }

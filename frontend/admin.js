@@ -26,7 +26,7 @@ function notice() {
 }
 
 function tabs() {
-  const row = el("div", "admin-tabs");  [["overview", "Overview"], ["users", "Users"], ["mail", "Mail"], ["flagged", "Flagged"], ["reports", "Reports"], ["audit", "Audit log"]].forEach(([key, label]) => {
+  const row = el("div", "admin-tabs");  [["overview", "Overview"], ["users", "Users"], ["mail", "Mail"], ["flagged", "Flagged"], ["reports", "Reports"], ["payments", "Payments"], ["audit", "Audit log"]].forEach(([key, label]) => {
 
     const b = el("button", "admin-tab" + (state.tab === key ? " active" : ""), label);
     b.type = "button";
@@ -49,6 +49,7 @@ function render() {
   else if (state.tab === "mail") renderMail();
   else if (state.tab === "flagged") renderMail(true);
   else if (state.tab === "reports") renderReports();
+  else if (state.tab === "payments") renderPayments();
   else renderAudit();}
 
 function body(...nodes) {
@@ -97,7 +98,7 @@ async function renderUsers() {
     const table = el("table", "admin-table");
     const thead = el("thead");
     const htr = el("tr");
-    ["User", "Type", "Status", "Inbox", "Joined", ""].forEach((h) => htr.append(el("th", null, h)));
+    ["User", "Type", "Plan", "Status", "Inbox", "Joined", ""].forEach((h) => htr.append(el("th", null, h)));
     thead.append(htr);
     const tbody = el("tbody");
 
@@ -114,8 +115,18 @@ async function renderUsers() {
       who.append(wrap);
 
       const type = el("td", null, u.account_type === "regular" ? "Regular" : "Temporary");
+      const plan = el("td");
+      if (u.role === "admin") plan.append(el("span", "sub", "Team"));
+      else if (u.plan === "premium") {
+        const pr = el("span", "plan-cell");
+        pr.append(verifiedBadge("premium"), el("span", null, "Premium"));
+        plan.append(pr, el("div", "sub", "until " + shortDate(u.premium_until)));
+      } else plan.append(el("span", "sub", "Free"));
       const status = el("td");
-      status.append(badge(u.status === "active" ? "Active" : u.status, u.status === "active" ? "success" : "warning"));
+      const STATUS = { active: ["Active", "success"], suspended: ["Suspended", "error"], deleted: ["Deleted", "warning"] };
+      const [label, kind] = STATUS[u.status] || [u.status, "warning"];
+      status.append(badge(label, kind));
+      if (u.suspended_reason) status.append(el("div", "sub clip", u.suspended_reason));
       const inbox = el("td", null, String(u.inbox_count));
       const joined = el("td", "sub", shortDate(u.created_at));
 
@@ -127,8 +138,14 @@ async function renderUsers() {
         render();
       });
       act.append(mailBtn);
+      if (u.role !== "admin" && !u.is_me && u.status !== "deleted") {
+        const manage = el("button", "btn btn-sm", "Manage");
+        manage.type = "button";
+        manage.addEventListener("click", () => manageUser(u));
+        act.append(" ", manage);
+      }
 
-      tr.append(who, type, status, inbox, joined, act);
+      tr.append(who, type, plan, status, inbox, joined, act);
       tbody.append(tr);
     });
 
@@ -139,6 +156,106 @@ async function renderUsers() {
   } catch (err) {
     body(search, errorBox(err));
   }
+}
+
+// ---------- Manage one account: Premium, suspend, delete ----------
+// Every action here is recorded in the audit log.
+function manageUser(u) {
+  const box = el("div", "modal");
+  box.style.maxWidth = "560px";
+  const head = el("div", "modal-head");
+  const title = el("div");
+  title.append(el("h2", null, u.username), el("p", null, u.email));
+  head.append(title);
+  box.append(head);
+
+  let close = () => {};
+  const done = (msg) => { close(); toast(msg, "success"); renderUsers(); };
+  const call = async (button, path, payload, msg, busyText) => {
+    setBusy(button, true, busyText);
+    try {
+      await api("/api/admin/users/" + u.id + "/" + path, { method: "POST", body: payload || {} });
+      done(msg);
+    } catch (err) {
+      setBusy(button, false);
+      toast(err.message, "error");
+    }
+  };
+
+  // Premium
+  const prem = el("section", "manage-block");
+  prem.append(el("h3", null, "Premium"),
+    el("p", "sub", u.plan === "premium" ? "Premium until " + shortDate(u.premium_until) + ". Adding days extends it." : "This account is on the Free plan."));
+  const premRow = el("div", "manage-row");
+  const days = el("select", "input");
+  days.setAttribute("aria-label", "How long");
+  [["30", "1 month"], ["365", "1 year"], ["7", "7 days"]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; days.append(o); });
+  const give = el("button", "btn btn-primary", u.plan === "premium" ? "Add time" : "Give Premium");
+  give.type = "button";
+  give.addEventListener("click", () => call(give, "premium", { days: Number(days.value) },
+    u.username + " has Premium now.", "Saving…"));
+  premRow.append(days, give);
+  if (u.plan === "premium") {
+    const end = el("button", "btn", "End Premium now");
+    end.type = "button";
+    end.addEventListener("click", async () => {
+      const yes = await confirmDialog({ title: "End Premium for " + u.username + "?",
+        message: "They go back to the Free plan right away. Their domains keep working.", confirmText: "End Premium", danger: true, iconName: "x" });
+      if (yes) call(end, "premium", { days: 0 }, "Premium ended for " + u.username + ".", "Ending…");
+    });
+    premRow.append(end);
+  }
+  prem.append(premRow);
+
+  // Suspend / unsuspend
+  const sus = el("section", "manage-block");
+  if (u.status === "suspended") {
+    sus.append(el("h3", null, "Suspended"), el("p", "sub", "Reason: " + (u.suspended_reason || "—")));
+    const un = el("button", "btn btn-primary", "Unsuspend");
+    un.type = "button";
+    un.addEventListener("click", () => call(un, "unsuspend", null, u.username + " can log in again.", "Saving…"));
+    sus.append(un);
+  } else {
+    sus.append(el("h3", null, "Suspend"), el("p", "sub", "They are logged out, can't log in, and mail to them is refused. You can undo this."));
+    const row = el("div", "manage-row");
+    const reason = el("input", "input");
+    reason.placeholder = "Reason (e.g. sending spam)";
+    reason.maxLength = 300;
+    const go = el("button", "btn btn-danger-solid", "Suspend");
+    go.type = "button";
+    go.addEventListener("click", () => {
+      if (reason.value.trim().length < 3) { reason.focus(); toast("Please write a short reason.", "error"); return; }
+      call(go, "suspend", { reason: reason.value.trim() }, u.username + " is suspended.", "Suspending…");
+    });
+    row.append(reason, go);
+    sus.append(row);
+  }
+
+  // Delete
+  const del = el("section", "manage-block danger-zone");
+  del.append(el("h3", null, "Delete account"),
+    el("p", "sub", "Deletes their mail, domains and photo for good. This can't be undone. Type " + u.username + " to confirm."));
+  const drow = el("div", "manage-row");
+  const confirmInput = el("input", "input");
+  confirmInput.placeholder = u.username;
+  confirmInput.autocomplete = "off";
+  const delBtn = el("button", "btn btn-danger-solid", "Delete for good");
+  delBtn.type = "button";
+  delBtn.disabled = true;
+  confirmInput.addEventListener("input", () => { delBtn.disabled = confirmInput.value.trim().toLowerCase() !== u.username; });
+  delBtn.addEventListener("click", () => call(delBtn, "delete", { confirm: confirmInput.value.trim() },
+    u.username + " was deleted.", "Deleting…"));
+  drow.append(confirmInput, delBtn);
+  del.append(drow);
+
+  const foot = el("div", "modal-foot");
+  foot.style.paddingTop = "12px";
+  const shut = el("button", "btn", "Close");
+  shut.type = "button";
+  foot.append(shut);
+  box.append(prem, sus, del, foot);
+  close = openModal(box);
+  shut.addEventListener("click", close);
 }
 
 // ---------- Mail ----------
@@ -295,6 +412,126 @@ function showContent(m) {
   done.addEventListener("click", close);
 }
 
+// ---------- Payments (manual Binance payments to check) ----------
+// Check each one in the Binance app (Pay → History: same Order ID, amount and
+// USDT received), then Approve. Approve turns Premium on and emails the user.
+async function renderPayments() {
+  const filter = el("div", "admin-search");
+  const select = el("select", "input");
+  select.style.maxWidth = "220px";
+  [["pending", "Waiting for check"], ["paid", "Approved"], ["rejected", "Rejected"], ["all", "All"]].forEach(([v, t]) => {
+    const o = el("option", null, t);
+    o.value = v;
+    if ((state.payStatus || "pending") === v) o.selected = true;
+    select.append(o);
+  });
+  select.setAttribute("aria-label", "Show payments");
+  select.addEventListener("change", () => { state.payStatus = select.value; renderPayments(); });
+  filter.append(select);
+  const help = el("p", "sub", "Before approving, open the Binance app → Pay → History and check that this Order ID really sent this amount in USDT.");
+  help.style.margin = "0 0 12px";
+
+  body(filter, help, el("div", null, "Loading…"));
+  try {
+    const data = await api("/api/premium/admin/payments?status=" + (state.payStatus || "pending"));
+    if (!data.payments.length) {
+      body(filter, help, el("p", "sub", (state.payStatus || "pending") === "pending" ? "No payments waiting. All caught up." : "Nothing here yet."));
+      return;
+    }
+    const table = el("table", "admin-table");
+    const thead = el("thead");
+    const htr = el("tr");
+    ["User", "Plan", "Amount", "Binance Order ID", "Sent", "Status", ""].forEach((h) => htr.append(el("th", null, h)));
+    thead.append(htr);
+    const tbody = el("tbody");
+    data.payments.forEach((pm) => {
+      const tr = el("tr");
+      const who = el("td");
+      const col = el("div");
+      col.append(el("strong", null, pm.username), el("div", "sub", pm.email));
+      who.append(col);
+      const plan = el("td", null, pm.period === "year" ? "1 year" : "1 month");
+      const amount = el("td", null, pm.amount + " USDT");
+      plan.style.whiteSpace = amount.style.whiteSpace = "nowrap";
+      const order = el("td");
+      const code = el("code", null, pm.order_id);
+      order.append(code, " ", copyButton(pm.order_id));
+      const sent = el("td", "sub", formatFullDate(pm.created_at));
+      const status = el("td");
+      status.append(pm.status === "pending" ? badge("Waiting", "warning")
+        : pm.status === "paid" ? badge("Approved", "success") : badge("Rejected", "error"));
+      if (pm.decided_by) status.append(el("div", "sub", "by " + pm.decided_by));
+      if (pm.reason) status.append(el("div", "sub", pm.reason));
+      const act = el("td");
+      if (pm.status === "pending") {
+        const ok = el("button", "btn btn-sm btn-primary", "Approve");
+        const no = el("button", "btn btn-sm", "Reject");
+        ok.type = no.type = "button";
+        ok.addEventListener("click", async () => {
+          const yes = await confirmDialog({
+            title: "Approve this payment?",
+            message: "Only if you found Order ID " + pm.order_id + " for " + pm.amount + " USDT in your Binance app. "
+              + pm.username + " gets Premium for " + (pm.period === "year" ? "1 year" : "1 month") + " and an email.",
+            confirmText: "Approve", iconName: "check-circle",
+          });
+          if (!yes) return;
+          try {
+            await api("/api/premium/admin/payments/" + pm.id + "/approve", { method: "POST" });
+            toast("Approved. " + pm.username + " is Premium now.", "success");
+            renderPayments();
+          } catch (err) { toast(err.message, "error"); }
+        });
+        no.addEventListener("click", () => rejectPayment(pm));
+        act.append(ok, " ", no);
+      }
+      tr.append(who, plan, amount, order, sent, status, act);
+      tbody.append(tr);
+    });
+    table.append(thead, tbody);
+    const wrap = el("div", "table-wrap");
+    wrap.append(table);
+    body(filter, help, wrap, countLine(data.pending, "waiting for check"));
+  } catch (err) {
+    body(filter, help, errorBox(err));
+  }
+}
+
+function rejectPayment(pm) {
+  const box = el("div", "modal");
+  const head = el("div", "modal-head");
+  head.append(el("h2", null, "Reject this payment?"));
+  box.append(head, el("p", "reason-note", "Order ID " + pm.order_id + " from " + pm.username + ". The user gets an email with this reason:"));
+  const field = el("div", "field");
+  const input = el("input", "input");
+  input.placeholder = "e.g. No payment with this Order ID was received";
+  input.maxLength = 300;
+  field.append(input);
+  box.append(field);
+  const foot = el("div", "modal-foot");
+  foot.style.paddingTop = "18px";
+  const cancel = el("button", "btn", "Cancel");
+  const ok = el("button", "btn btn-danger-solid", "Reject");
+  cancel.type = ok.type = "button";
+  foot.append(cancel, ok);
+  box.append(foot);
+  const close = openModal(box);
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", async () => {
+    const reason = input.value.trim();
+    if (reason.length < 3) { input.focus(); toast("Please write a short reason.", "error"); return; }
+    setBusy(ok, true, "Rejecting…");
+    try {
+      await api("/api/premium/admin/payments/" + pm.id + "/reject", { method: "POST", body: { reason } });
+      close();
+      toast("Rejected. The user was told why.");
+      renderPayments();
+    } catch (err) {
+      setBusy(ok, false);
+      toast(err.message, "error");
+    }
+  });
+}
+
 // ---------- Reports (emails users reported) ----------
 async function renderReports() {
   const filter = el("div", "admin-search");
@@ -388,12 +625,14 @@ async function renderAudit() {
 
     if (data.logs.length === 0) {
       const tr = el("tr");
-      const td = el("td", "sub", "No reviews yet.");
+      const td = el("td", "sub", "Nothing here yet.");
       td.colSpan = 5;
       tr.append(td);
       tbody.append(tr);
     }
-    const ACTIONS = { view_message: "Viewed message", download_attachment: "Downloaded file" };
+    const ACTIONS = { view_message: "Viewed message", download_attachment: "Downloaded file",
+      suspend_user: "Suspended account", unsuspend_user: "Unsuspended account", delete_user: "Deleted account",
+      give_premium: "Gave Premium", end_premium: "Ended Premium" };
     data.logs.forEach((r) => {
       const tr = el("tr");
       tr.append(el("td", "clip", r.admin_email));

@@ -65,7 +65,7 @@ else
   ask MAIL_DOMAIN      "MAIL_DOMAIN" "$DOMAIN"
   ask RESEND_API_KEY   "RESEND_API_KEY (paste, hidden)" "" secret
   ask INBOUND_SECRET   "INBOUND_SECRET (paste, hidden)" "" secret
-  ask CALL_TIMEZONE    "CALL_TIMEZONE" "Asia/Karachi"
+  ask CALL_TIMEZONE    "CALL_TIMEZONE" "UTC"
   chown root:domailit "$ENV_FILE"
   chmod 640 "$ENV_FILE"
   echo "Saved in $ENV_FILE"

@@ -28,12 +28,14 @@ class Config:
     # Premium payments (Binance Pay merchant account → API management)
     BINANCE_PAY_API_KEY = os.getenv("BINANCE_PAY_API_KEY", "").strip()
     BINANCE_PAY_SECRET = os.getenv("BINANCE_PAY_SECRET", "").strip()
+    # Manual payments (until there is a merchant account): our Binance ID people send USDT to with Binance Pay
+    BINANCE_PAY_ID = os.getenv("BINANCE_PAY_ID", "").strip()
     SITE_URL = os.getenv("SITE_URL", "https://domailit.com")            # used in Binance return links
     # Microsoft Store app identity (Partner Center → Product identity → Package Family Name)
     WINDOWS_PACKAGE_FAMILY = os.getenv("WINDOWS_PACKAGE_FAMILY", "DoMailit.DoMailit_adge5cya5y3e4")
     # Where the website's "Contact us" form delivers (an address or alias of an account)
     CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "").strip().lower()
-    CALL_TIMEZONE = os.getenv("CALL_TIMEZONE", "Asia/Karachi")  # times shown in call emails
+    CALL_TIMEZONE = os.getenv("CALL_TIMEZONE", "UTC")  # times shown in call emails
     MAX_EXTERNAL_ATTACHMENTS = 25 * 1024 * 1024             # 25 MB total, like Gmail
 
     FRONTEND_DIR = BASE_DIR / "frontend"

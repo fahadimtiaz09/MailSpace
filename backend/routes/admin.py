@@ -1,6 +1,13 @@
 """admin.py — platform admin console.
 Admins can see all users and all mail. Opening a message's content is
-recorded in the audit log (who, whose message, when, and why)."""
+recorded in the audit log (who, whose message, when, and why).
+
+Account actions (each one is recorded in the audit log too):
+  POST /api/admin/users/<id>/suspend    {reason}     stop the account (it can't log in or get mail)
+  POST /api/admin/users/<id>/unsuspend               let it in again
+  POST /api/admin/users/<id>/premium    {days}       give Premium for N days (0 = end Premium now)
+  POST /api/admin/users/<id>/delete     {confirm}    delete it for good (type the username)
+Other admins can't be suspended or deleted here, and an admin can't act on their own account."""
 import io
 
 from flask import Blueprint, g, jsonify, request, send_file
@@ -8,7 +15,9 @@ from pymongo import DESCENDING
 
 from config import Config
 from database import (addresses, attachment_files, audit_logs, domains,
-                      mailboxes, messages, users)
+                      mailboxes, messages, presence, users)
+from plans import extend_premium, is_premium
+from push import push_subscriptions
 from security import admin_required, now_utc, parse_object_id, to_iso
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -82,6 +91,10 @@ def list_users():
             "created_at": to_iso(u["created_at"]),
             "expires_at": to_iso(u.get("expires_at")),
             "inbox_count": mailboxes.count_documents({"user_id": u["_id"], "folder": "inbox"}),
+            "plan": "premium" if is_premium(u) else "free",
+            "premium_until": to_iso(u.get("premium_until")) if u.get("role") != "admin" else None,
+            "suspended_reason": u.get("suspended_reason"),
+            "is_me": u["_id"] == g.user["_id"],
         })
     return jsonify({"users": rows, "page": page, "total_pages": total_pages, "total": total})
 
@@ -203,6 +216,98 @@ def download_attachment(attachment_id):
         mimetype=MIME_TYPES.get(a["ext"], "application/octet-stream"),
         as_attachment=True, download_name=a["filename"],
     )
+
+
+# ---------- Account actions ----------
+def log_action(action, target, reason=""):
+    audit_logs.insert_one({
+        "admin_id": g.user["_id"], "admin_email": g.user["email"], "action": action,
+        "target_user_id": target["_id"], "target_email": target["email"],
+        "reason": reason, "created_at": now_utc(),
+    })
+
+
+def target_user(user_id, allow_admin=False):
+    """(user, error_response) for an account an admin wants to change."""
+    uid = parse_object_id(user_id)
+    user = users.find_one({"_id": uid}) if uid else None
+    if not user or user.get("status") == "deleted":
+        return None, error("Account not found.", 404)
+    if user["_id"] == g.user["_id"]:
+        return None, error("You can't do this to your own account.", 409)
+    if user.get("role") == "admin" and not allow_admin:
+        return None, error("This is an admin account. Remove its admin role first (backend/make_admin.py).", 409)
+    return user, None
+
+
+@admin_bp.post("/users/<user_id>/suspend")
+@admin_required
+def suspend_user(user_id):
+    user, problem = target_user(user_id)
+    if problem:
+        return problem
+    reason = " ".join(str((request.get_json(silent=True) or {}).get("reason", "")).split())[:300]
+    if len(reason) < 3:
+        return error("Please write a short reason.")
+    users.update_one({"_id": user["_id"]}, {"$set": {
+        "status": "suspended", "suspended_reason": reason, "suspended_at": now_utc(),
+        "suspended_by": g.user["username"]}})
+    presence.delete_many({"user_id": user["_id"]})
+    push_subscriptions.delete_many({"user_id": user["_id"]})
+    log_action("suspend_user", user, reason)
+    return jsonify({"ok": True})
+
+
+@admin_bp.post("/users/<user_id>/unsuspend")
+@admin_required
+def unsuspend_user(user_id):
+    user, problem = target_user(user_id)
+    if problem:
+        return problem
+    if user.get("status") != "suspended":
+        return error("This account is not suspended.", 409)
+    users.update_one({"_id": user["_id"]}, {"$set": {"status": "active"},
+                                            "$unset": {"suspended_reason": "", "suspended_at": "", "suspended_by": ""}})
+    log_action("unsuspend_user", user)
+    return jsonify({"ok": True})
+
+
+@admin_bp.post("/users/<user_id>/premium")
+@admin_required
+def set_premium(user_id):
+    user, problem = target_user(user_id)
+    if problem:
+        return problem
+    try:
+        days = int((request.get_json(silent=True) or {}).get("days", -1))
+    except (TypeError, ValueError):
+        days = -1
+    if days < 0 or days > 3660:
+        return error("Choose how many days (0 ends Premium).")
+    if days == 0:
+        users.update_one({"_id": user["_id"]}, {"$unset": {"premium_until": ""}})
+        log_action("end_premium", user)
+        return jsonify({"ok": True, "premium_until": None})
+    until = extend_premium(user.get("premium_until"), days)
+    users.update_one({"_id": user["_id"]}, {"$set": {"premium_until": until,
+                                                     "premium_since": user.get("premium_since") or now_utc()}})
+    log_action("give_premium", user, f"{days} days")
+    return jsonify({"ok": True, "premium_until": to_iso(until)})
+
+
+@admin_bp.post("/users/<user_id>/delete")
+@admin_required
+def delete_user(user_id):
+    from routes.profile import delete_account_data  # avoid an import loop
+    user, problem = target_user(user_id)
+    if problem:
+        return problem
+    confirm = str((request.get_json(silent=True) or {}).get("confirm", "")).strip().lower()
+    if confirm != user["username"]:
+        return error("Type the username exactly to confirm.")
+    log_action("delete_user", user)
+    delete_account_data(user)
+    return jsonify({"ok": True})
 
 
 # ---------- Audit log ----------

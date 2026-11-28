@@ -108,12 +108,11 @@ def verified_kind(user):
 
 
 def official_addresses():
-    """DoMailit's own addresses (support@, alerts@, calls@ …): always shown as verified."""
+    """DoMailit's own addresses (support@, team@, alerts@, calls@ …): always shown as verified."""
     from config import Config
-    from security import contact_address
+    from security import official_addresses as team_addresses
     d = Config.MAIL_DOMAIN
-    return {contact_address(), f"support@{d}", f"alerts@{d}", f"calls@{d}",
-            f"noreply@{d}", f"no-reply@{d}", f"team@{d}"}
+    return team_addresses() | {f"alerts@{d}", f"calls@{d}", f"no-reply@{d}"}
 
 
 def verified_emails(emails):

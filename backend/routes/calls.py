@@ -127,10 +127,10 @@ def format_duration(seconds):
 
 
 def local_time(value):
-    """Times in the email are shown in Pakistan time (change CALL_TIMEZONE in .env)."""
+    """Times in the email are shown in UTC (change CALL_TIMEZONE in .env, e.g. Europe/London)."""
     try:
         from zoneinfo import ZoneInfo
-        zone_name = current_app.config.get("CALL_TIMEZONE") or "Asia/Karachi"
+        zone_name = current_app.config.get("CALL_TIMEZONE") or "UTC"
         value = value.astimezone(ZoneInfo(zone_name))
         label = zone_name
     except Exception:

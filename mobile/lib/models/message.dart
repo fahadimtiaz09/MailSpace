@@ -21,7 +21,7 @@ class Message {
   final String id;
   final String folder;          // inbox, sent, drafts, starred, spam, trash
   final String from;
-  final String? fromName;        // "Fahad Imtiaz" (null = only the address is known)
+  final String? fromName;        // "Emma Clarke" (null = only the address is known)
   final String? fromVerified;    // 'premium' / 'team' = verified badge next to the sender
   final List<String> to;
   final String subject;

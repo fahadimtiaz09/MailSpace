@@ -33,10 +33,28 @@ def contact_address():
     return Config.CONTACT_EMAIL or f"support@{Config.MAIL_DOMAIN}"
 
 
+# DoMailit's own addresses. Only admins can send from them, mail to them reaches
+# every admin, and nobody can sign up with these names.
+OFFICIAL_NAMES = ("support", "team", "hello", "info", "contact", "billing", "security", "noreply")
+
+
+def official_addresses():
+    """{support@domailit.com, team@domailit.com, …} — the team's shared addresses."""
+    from config import Config
+    return {contact_address()} | {f"{name}@{Config.MAIL_DOMAIN}" for name in OFFICIAL_NAMES}
+
+
+def official_sender_name(email):
+    """The name shown when an admin sends from an official address."""
+    local = (email or "").split("@")[0]
+    return {"support": "DoMailit Support", "billing": "DoMailit Billing",
+            "security": "DoMailit Security"}.get(local, "DoMailit")
+
+
 def team_members(email):
-    """support@ is a team address: every active admin gets a copy.
-    Returns that list of admins, or None when this is not the team address."""
-    if (email or "").strip().lower() != contact_address():
+    """support@ (and the other official addresses) are team addresses: every active
+    admin gets a copy. Returns that list of admins, or None for any other address."""
+    if (email or "").strip().lower() not in official_addresses():
         return None
     from database import users
     return [u for u in users.find({"role": "admin", "status": "active"}) if not is_expired(u)]

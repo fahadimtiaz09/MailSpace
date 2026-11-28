@@ -11,7 +11,7 @@ class User {
   final DateTime? expiresAt;     // only for temporary accounts
   final String? recoveryEmail;   // already masked by the server: n•••@gmail.com
   final String? securityQuestion;
-  final String? displayName;     // "Nimra Noor" — shown to people you email
+  final String? displayName;     // "Emma Clarke" — shown to people you email
   final String? avatar;          // /api/avatar/<id>?v=… (null = no picture)
   final bool showOnline;         // false = appear offline to everyone (no one can call you)
   final String plan;             // 'free' or 'premium'
