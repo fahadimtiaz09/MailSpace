@@ -1005,3 +1005,18 @@
   .read-toolbar .menu-wrap { position: static; }
   .read-toolbar .menu.menu-left { left: 12px; right: 12px; top: calc(100% - 4px); max-width: none; }
 }
+
+/* Free plan: "My domains" asks for Premium */
+.premium-gate { display: flex; flex-direction: column; align-items: center; }
+.premium-pill { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 10px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(29,155,240,.10); color: #1576C2; font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
+.premium-pill .vbadge { margin-left: 0; }
+[data-theme="dark"] .premium-pill { background: rgba(29,155,240,.18); color: #8CCBFA; }
+.gate-list { list-style: none; margin: 14px auto 20px; padding: 0; text-align: left; display: grid; gap: 8px; }
+.gate-list li { display: flex; align-items: center; gap: 8px; font-size: .92rem; color: var(--text-2); }
+.gate-list li .i { color: #1D9BF0; flex: none; }
+.gate-note { margin-top: 10px; font-size: .82rem; color: var(--text-2); }
+.btn-premium-sm { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(29,155,240,.45); color: #1576C2; background: rgba(29,155,240,.08); }
+.btn-premium-sm:hover { background: rgba(29,155,240,.14); }
+.btn-premium-sm .vbadge { margin-left: 0; }
+[data-theme="dark"] .btn-premium-sm { color: #8CCBFA; }

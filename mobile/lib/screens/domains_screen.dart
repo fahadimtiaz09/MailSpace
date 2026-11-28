@@ -6,12 +6,15 @@
 //   ③ pending domain card  → tap → A11 finish verification
 //   ④ info box about sending to Gmail / Outlook
 //   ⑤ "Add domain" button (hidden at 3 domains) → type a name → A11
+//   Free plan: adding a domain needs Premium → a Premium card instead of the button
 
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../models/domain.dart';
 import '../theme.dart';
+import '../widgets/legal.dart';
+import '../widgets/verified_seal.dart';
 import 'domain_detail_screen.dart';
 
 class DomainsScreen extends StatefulWidget {
@@ -26,6 +29,7 @@ class _DomainsScreenState extends State<DomainsScreen> {
 
   List<Domain>? _domains;
   String? _error;
+  bool _premium = false; // adding a domain is a Premium feature
 
   @override
   void initState() {
@@ -36,9 +40,11 @@ class _DomainsScreenState extends State<DomainsScreen> {
   Future<void> _load() async {
     try {
       final list = await ApiClient.instance.getDomains();
+      final me = await ApiClient.instance.me();
       if (mounted) {
         setState(() {
           _domains = list;
+          _premium = me?.isPremium ?? false;
           _error = null;
         });
       }
@@ -68,13 +74,13 @@ class _DomainsScreenState extends State<DomainsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _domains;
-    final canAdd = list != null && list.length < maxDomains;
+    final canAdd = _premium && list != null && list.length < maxDomains;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('My domains', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         actions: [
-          if (list != null)
+          if (list != null && _premium)
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
@@ -119,10 +125,14 @@ class _DomainsScreenState extends State<DomainsScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                     children: [
-                      Text('Use your own domain with DoMailit. Each account can connect up to 3 domains.',
+                      Text(
+                          _premium
+                              ? 'Use your own domain with DoMailit. Premium lets you connect up to 3 domains.'
+                              : 'Your own domain is part of DoMailit Premium.',
                           style: TextStyle(fontSize: 13, color: AppColors.muted)),
                       const SizedBox(height: 14),
-                      if (list.isEmpty) _emptyState(),
+                      if (!_premium) _premiumCard(hasDomains: list.isNotEmpty),
+                      if (list.isEmpty && _premium) _emptyState(),
                       for (final d in list) _DomainCard(domain: d, onTap: () => _openDomain(d)),
                       const SizedBox(height: 4),
                       // ④ info box
@@ -149,6 +159,47 @@ class _DomainsScreenState extends State<DomainsScreen> {
                 ),
     );
   }
+
+  /// Free plan: what to show instead of "Add domain"
+  Widget _premiumCard({required bool hasDomains}) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: VerifiedSeal.blue.withValues(alpha: .07),
+          border: Border.all(color: VerifiedSeal.blue.withValues(alpha: .35)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(children: [
+              VerifiedSeal('premium', size: 18),
+              SizedBox(width: 6),
+              Text('Premium feature', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1576C2))),
+            ]),
+            const SizedBox(height: 10),
+            Text(hasDomains ? 'Add more domains with Premium' : 'Use your own domain with DoMailit',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+                hasDomains
+                    ? 'Your domains keep working on the Free plan. Adding a new domain needs Premium.'
+                    : 'Connect up to 3 domains you own, with up to 10 addresses on each, like info@yourbusiness.com.',
+                style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.muted)),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: () => openLegalPage(context, 'settings.html#plan'),
+              style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 46)),
+              child: const Text('Upgrade to Premium · \$1 / month'),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Text('Or \$10 a year. Nothing renews by itself.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ),
+          ],
+        ),
+      );
 
   Widget _emptyState() => Container(
         margin: const EdgeInsets.only(bottom: 14),

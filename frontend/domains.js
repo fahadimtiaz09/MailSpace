@@ -11,6 +11,12 @@ const MAX_ADDRESSES = 10;
 const view = document.getElementById("domains-view");
 let domainsCache = [];
 
+// Adding a domain is a Premium feature (domains added before stay and keep working).
+function hasPremium() {
+  return !!(Shell.user && Shell.user.plan === "premium");
+}
+const UPGRADE_URL = "/settings.html#plan";
+
 // ---------- Small helpers ----------
 function statusBadge(d) {
   return d.status === "verified"
@@ -117,8 +123,9 @@ function renderList() {
     el("p", null, "Connect a domain you own, prove it's yours with one DNS record, then create addresses like info@yourbusiness.com.")
   );
   head.append(text);
-  const canAdd = domainsCache.length < MAX_DOMAINS;
-  if (domainsCache.length > 0) {
+  const premium = hasPremium();
+  const canAdd = premium && domainsCache.length < MAX_DOMAINS;
+  if (domainsCache.length > 0 && premium) {
     const add = el("button", "btn btn-primary");
     add.type = "button";
     add.append(icon("plus", "i-sm"), el("span", null, "Add domain"));
@@ -126,11 +133,16 @@ function renderList() {
     if (!canAdd) add.title = "You can add up to " + MAX_DOMAINS + " domains";
     add.addEventListener("click", openWizard);
     head.append(add);
+  } else if (domainsCache.length > 0) {
+    const up = el("a", "btn btn-premium-sm");
+    up.href = UPGRADE_URL;
+    up.append(verifiedBadge("premium"), el("span", null, "Get Premium to add domains"));
+    head.append(up);
   }
   wrap.append(head);
 
   if (domainsCache.length === 0) {
-    wrap.append(emptyDomains());
+    wrap.append(premium ? emptyDomains() : premiumGate());
   } else {
     const grid = el("div", "domain-grid");
     domainsCache.forEach((d, i) => {
@@ -149,7 +161,9 @@ function renderList() {
       grid.append(add);
     }
     wrap.append(grid);
-    wrap.append(el("p", "limits-note", "Each account can connect up to " + MAX_DOMAINS + " domains, with up to " + MAX_ADDRESSES + " addresses per domain."));
+    wrap.append(el("p", "limits-note", premium
+      ? "Premium lets you connect up to " + MAX_DOMAINS + " domains, with up to " + MAX_ADDRESSES + " addresses per domain."
+      : "Your domains keep working on the Free plan. Adding a new domain needs Premium."));
   }
   view.replaceChildren(wrap);
 }
@@ -202,8 +216,35 @@ function emptyDomains() {
   return box;
 }
 
+// Free plan: what "My domains" shows instead of the add button
+function premiumGate() {
+  const box = el("div", "surface empty domains-empty premium-gate");
+  const art = el("div", "empty-art");
+  art.append(icon("globe"));
+  const tag = el("span", "premium-pill");
+  tag.append(verifiedBadge("premium"), el("span", null, "Premium feature"));
+  const list = el("ul", "gate-list");
+  ["Up to " + MAX_DOMAINS + " domains you own", "Up to " + MAX_ADDRESSES + " addresses on each, like info@yourbusiness.com",
+   "Set up in about five minutes with one DNS record"].forEach((s) => {
+    const li = el("li");
+    li.append(icon("check", "i-sm"), el("span", null, s));
+    list.append(li);
+  });
+  const btn = el("a", "btn btn-primary");
+  btn.href = UPGRADE_URL;
+  btn.append(el("span", null, "Upgrade to Premium · $1 / month"), icon("arrow-right", "i-sm"));
+  box.append(
+    art, tag,
+    el("h3", null, "Use your own domain with DoMailit"),
+    list, btn,
+    el("p", "gate-note", "Or $10 a year. Nothing renews by itself.")
+  );
+  return box;
+}
+
 // ---------- Add-domain wizard ----------
 function openWizard() {
+  if (!hasPremium()) { location.href = UPGRADE_URL; return; }
   const box = el("div", "modal modal-wide");
   box.setAttribute("aria-labelledby", "wiz-title");
 
