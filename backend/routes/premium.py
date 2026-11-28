@@ -25,6 +25,8 @@ While BINANCE_PAY_API_KEY / SECRET are not set but BINANCE_PAY_ID is:
    from support@) or Reject (with a reason). Each Order ID can be used once.
 
    BINANCE_PAY_ID        our Binance ID (the number on the Binance profile) shown to users (/etc/domailit.env)
+   frontend/binance-qr.svg  our Binance Pay → Receive QR code, shown next to the steps
+                            (delete it, or replace it, if the Binance account changes)
 
 Collection
 ----------
@@ -171,7 +173,8 @@ def premium_status():
         "plans": LIMITS,
         "storage": {"used": storage_used(me["_id"]), "limit": storage_limit_bytes(me)},
         "payments_ready": payments_ready(),
-        "manual": {"ready": manual_ready(), "pay_id": Config.BINANCE_PAY_ID if manual_ready() else None},
+        "manual": {"ready": manual_ready(), "pay_id": Config.BINANCE_PAY_ID if manual_ready() else None,
+                   "qr": "/binance-qr.svg" if manual_ready() and (Config.FRONTEND_DIR / "binance-qr.svg").is_file() else None},
         "pending": manual_view(pending_manual(me["_id"])),
         "last_rejected": manual_view(recent_rejection(me["_id"])),
     })

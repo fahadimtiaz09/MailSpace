@@ -619,7 +619,7 @@ async function renderPlan() {
     });
     const buttons = el("div", "plan-buttons");
     const month = el("button", "btn btn-primary", "Upgrade · $1 / month");
-    const year = el("button", "btn", "$10 / year (2 months free)");
+    const year = el("button", "btn", "$10 / year");
     month.type = year.type = "button";
     month.addEventListener("click", () => startCheckout("month", month));
     year.addEventListener("click", () => startCheckout("year", year));
@@ -678,7 +678,7 @@ function manualPay(p, extending) {
   let period = "month";
   const amount = el("strong", null, p.prices.month.amount.replace(".00", ""));
   const choose = el("div", "pay-choose");
-  [["month", "1 month · $1"], ["year", "1 year · $10 (2 months free)"]].forEach(([key, label]) => {
+  [["month", "1 month · $1"], ["year", "1 year · $10"]].forEach(([key, label]) => {
     const b = el("button", "pay-opt" + (key === period ? " active" : ""), label);
     b.type = "button";
     b.setAttribute("aria-pressed", key === period ? "true" : "false");
@@ -731,8 +731,20 @@ function manualPay(p, extending) {
     }
   });
 
+  // Our Binance Pay QR code (frontend/binance-qr.svg): scan it in the Binance app instead of typing the ID
+  let how = steps;
+  if (p.manual.qr) {
+    how = el("div", "pay-how");
+    const qr = el("figure", "pay-qr");
+    const img = el("img");
+    img.src = p.manual.qr;
+    img.alt = "Binance Pay QR code for DoMailit";
+    img.width = img.height = 148;
+    qr.append(img, el("figcaption", null, "Or scan in the Binance app"));
+    how.append(steps, qr);
+  }
   wrap.append(el("p", "pay-title", extending ? "Pay with Binance to add more time" : "Pay with Binance (USDT)"),
-    choose, steps, form,
+    choose, how, form,
     el("p", "hint", "We check every payment by hand, usually within a few hours. Nothing renews by itself."));
   return wrap;
 }
