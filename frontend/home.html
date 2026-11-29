@@ -516,7 +516,51 @@
           <div class="sec-card reveal"><span class="sec-icon"><svg class="i"><use href="/icons.svg#copy"/></svg></span><h3>Copy protection</h3><p>Text copied from an email pastes as ***** instead of your words.</p></div>
           <div class="sec-card reveal"><span class="sec-icon"><svg class="i"><use href="/icons.svg#alert"/></svg></span><h3>Screenshot alerts</h3><p>Screenshots are blocked in the Android app, and on the website you're alerted when someone tries. A photo taken with another phone can't be stopped.</p></div>
         </div>
-        <p class="sec-verified reveal"><span class="cert-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>Rated <strong>A+</strong> for security by <a href="https://www.ssllabs.com/ssltest/analyze.html?d=domailit.com" target="_blank" rel="noopener">Qualys SSL Labs</a>, <a href="https://developer.mozilla.org/en-US/observatory/analyze?host=domailit.com" target="_blank" rel="noopener">Mozilla Observatory</a> and <a href="https://securityheaders.com/?q=domailit.com&amp;followRedirects=on" target="_blank" rel="noopener">Security Headers</a>.</span></p>
+        <!-- Why trust DoMailit: independent, public checks (each card opens the live result) -->
+        <div class="trust-block reveal" id="trust">
+          <div class="trust-head">
+            <h3>Why trust DoMailit</h3>
+            <p>Don't take our word for it. These are independent, public checks. Open any of them to see the live result.</p>
+          </div>
+          <div class="trust-grid">
+          <a class="trust-card" href="https://www.ssllabs.com/ssltest/analyze.html?d=domailit.com" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#lock"/></svg></span><span class="tc-tool">Qualys SSL Labs</span></span>
+            <span class="tc-result tc-grade">A+</span>
+            <span class="tc-note">Encryption and certificate</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          <a class="trust-card" href="https://developer.mozilla.org/en-US/observatory/analyze?host=domailit.com" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#shield"/></svg></span><span class="tc-tool">Mozilla Observatory</span></span>
+            <span class="tc-result tc-grade">A+</span>
+            <span class="tc-note">Website security settings</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          <a class="trust-card" href="https://securityheaders.com/?q=domailit.com&amp;followRedirects=on" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#layers"/></svg></span><span class="tc-tool">Security Headers</span></span>
+            <span class="tc-result tc-grade">A+</span>
+            <span class="tc-note">Browser protections</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          <a class="trust-card" href="https://www.virustotal.com/gui/file/28481a237cf8a37294777892b32517eedf049160efb267cf9916e04e635effb1" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#download"/></svg></span><span class="tc-tool">VirusTotal</span></span>
+            <span class="tc-result tc-ok">Clean</span>
+            <span class="tc-note">Android app checked by 70+ antivirus engines</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          <a class="trust-card" href="https://transparencyreport.google.com/safe-browsing/search?url=domailit.com" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#globe"/></svg></span><span class="tc-tool">Google Safe Browsing</span></span>
+            <span class="tc-result tc-ok">No unsafe content</span>
+            <span class="tc-note">Google's check for malware and phishing</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          <a class="trust-card" href="https://hstspreload.org/?domain=domailit.com" target="_blank" rel="noopener">
+            <span class="tc-top"><span class="tc-icon"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#key"/></svg></span><span class="tc-tool">HSTS preload</span></span>
+            <span class="tc-result tc-ok">Always HTTPS</span>
+            <span class="tc-note">Browsers always use a secure connection</span>
+            <span class="tc-link">Check it yourself <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#external"/></svg></span>
+          </a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -727,6 +771,11 @@
           <a class="android-badge" href="/download/android" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#3DDC84" d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg><span><small>Download for</small><strong>Android</strong></span></a>
           <a class="android-badge trust-badge" href="https://www.trustpilot.com/review/domailit.com?utm_source=website-footer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#00B67A" d="M12 1.5l2.9 7.6 8.1.4-6.3 5.1 2.1 7.9L12 18l-6.8 4.5 2.1-7.9L1 9.5l8.1-.4z"/></svg><span><small>Review us on</small><strong>Trustpilot</strong></span></a>
         </div>
+        <div class="social">
+          <span>Follow us</span>
+          <a href="https://www.instagram.com/domailit/" target="_blank" rel="noopener" aria-label="DoMailit on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2c3.2 0 3.6 0 4.8.1 3.2.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zm0 4.8a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zm5.2-9.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg></a>
+          <a href="https://www.facebook.com/share/1KBt61K14Y/" target="_blank" rel="noopener" aria-label="DoMailit on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z"/></svg></a>
+        </div>
       </div>
       <nav class="footer-col" aria-label="Product">
         <h3>Product</h3>
@@ -753,10 +802,9 @@
       </nav>
     </div>
     <div class="container certified">
-      <h3>Verified &amp; available on</h3>
+      <h3>Verified security</h3>
       <div class="cert-row">
         <div class="cert-item cert-text"><span class="cert-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span><p>Rated <strong>A+</strong> for security by <a href="https://www.ssllabs.com/ssltest/analyze.html?d=domailit.com" target="_blank" rel="noopener">Qualys SSL Labs</a>, <a href="https://developer.mozilla.org/en-US/observatory/analyze?host=domailit.com" target="_blank" rel="noopener">Mozilla Observatory</a> and <a href="https://securityheaders.com/?q=domailit.com&amp;followRedirects=on" target="_blank" rel="noopener">Security Headers</a>.<br><span>Independent public tests, open to anyone.</span></p></div>
-        <a class="cert-item store-badge" href="https://apps.microsoft.com/detail/9NNNDBPCVS3K?mode=direct&cid=website-certified" target="_blank" rel="noopener"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="150" loading="lazy"></a>
       </div>
     </div>
     <div class="container footer-bottom">
