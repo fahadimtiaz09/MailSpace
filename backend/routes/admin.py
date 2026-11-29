@@ -11,6 +11,7 @@ Account actions (each one is recorded in the audit log too):
                                                      the same for many accounts at once (up to 100)
 Other admins can't be suspended or deleted here, and an admin can't act on their own account."""
 import io
+import re
 
 from flask import Blueprint, g, jsonify, request, send_file
 from pymongo import DESCENDING
@@ -46,9 +47,10 @@ def snippet(body):
 @admin_required
 def stats():
     return jsonify({
-        "users": users.count_documents({}),
-        "admins": users.count_documents({"role": "admin"}),
-        "temporary": users.count_documents({"account_type": {"$ne": "regular"}}),
+        # Deleted accounts keep a small record (so nobody can take the address); they don't count
+        "users": users.count_documents({"status": {"$ne": "deleted"}}),
+        "admins": users.count_documents({"role": "admin", "status": {"$ne": "deleted"}}),
+        "temporary": users.count_documents({"account_type": {"$ne": "regular"}, "status": {"$ne": "deleted"}}),
         "messages": messages.count_documents({"is_draft": {"$ne": True}}),
         "domains": domains.count_documents({"status": "verified"}),
         "addresses": addresses.count_documents({}),
@@ -67,12 +69,14 @@ def list_users():
         page = 1
     q = request.args.get("q", "").strip().lower()[:100]
 
-    query = {}
+    # ?status= "" (everyone except deleted) | "suspended" | "deleted"
+    status = request.args.get("status", "")
+    query = {"status": status} if status in ("suspended", "deleted") else {"status": {"$ne": "deleted"}}
     if q:
-        query = {"$or": [
-            {"username": {"$regex": q}},
-            {"email": {"$regex": q}},
-        ]}
+        query["$or"] = [
+            {"username": {"$regex": re.escape(q)}},
+            {"email": {"$regex": re.escape(q)}},
+        ]
 
     total = users.count_documents(query)
     total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)

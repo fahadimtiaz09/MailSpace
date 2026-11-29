@@ -87,12 +87,23 @@ async function renderUsers() {
   input.value = state.q;
   const go = el("button", "btn btn-primary", "Search");
   go.type = "submit";
-  search.append(input, go);
+  const show = el("select", "input");
+  show.style.maxWidth = "190px";
+  show.setAttribute("aria-label", "Show");
+  [["", "All accounts"], ["suspended", "Suspended"], ["deleted", "Deleted"]].forEach(([v, l]) => {
+    const o = el("option", null, l);
+    o.value = v;
+    if ((state.userStatus || "") === v) o.selected = true;
+    show.append(o);
+  });
+  show.addEventListener("change", () => { state.userStatus = show.value; state.page = 1; renderUsers(); });
+  search.append(input, show, go);
   search.addEventListener("submit", (e) => { e.preventDefault(); state.q = input.value.trim(); state.page = 1; renderUsers(); });
 
   body(search, el("div", null, "Loading…"));
   try {
-    const data = await api("/api/admin/users?page=" + state.page + "&q=" + encodeURIComponent(state.q));
+    const data = await api("/api/admin/users?page=" + state.page + "&q=" + encodeURIComponent(state.q)
+      + "&status=" + encodeURIComponent(state.userStatus || ""));
     state.totalPages = data.total_pages;
 
     const table = el("table", "admin-table");
