@@ -98,6 +98,41 @@ async function renderUsers() {
     const table = el("table", "admin-table");
     const thead = el("thead");
     const htr = el("tr");
+    // Select several accounts → the bar above the table deletes or suspends them together
+    const selected = new Set();
+    const selectable = data.users.filter((u) => u.role !== "admin" && !u.is_me && u.status !== "deleted");
+    const bar = el("div", "bulk-bar");
+    const countText = el("strong");
+    const bSuspend = el("button", "btn btn-sm", "Suspend");
+    const bDelete = el("button", "btn btn-sm btn-danger-solid", "Delete");
+    const bClear = el("button", "btn btn-sm btn-text", "Clear");
+    [bSuspend, bDelete, bClear].forEach((b) => { b.type = "button"; });
+    bar.append(countText, bSuspend, bDelete, bClear);
+    const allBox = el("input");
+    allBox.type = "checkbox";
+    allBox.setAttribute("aria-label", "Select all on this page");
+    const boxes = [];
+    const refresh = () => {
+      bar.classList.toggle("show", selected.size > 0);
+      countText.textContent = selected.size + " selected";
+      allBox.checked = selectable.length > 0 && selected.size === selectable.length;
+      allBox.indeterminate = selected.size > 0 && selected.size < selectable.length;
+      boxes.forEach(([box, tr, u]) => { box.checked = selected.has(u.id); tr.classList.toggle("row-selected", box.checked); });
+    };
+    allBox.disabled = selectable.length === 0;
+    allBox.addEventListener("change", () => {
+      selected.clear();
+      if (allBox.checked) selectable.forEach((u) => selected.add(u.id));
+      refresh();
+    });
+    bClear.addEventListener("click", () => { selected.clear(); refresh(); });
+    const chosen = () => data.users.filter((u) => selected.has(u.id));
+    bDelete.addEventListener("click", () => bulkAction("delete", chosen()));
+    bSuspend.addEventListener("click", () => bulkAction("suspend", chosen()));
+
+    const selTh = el("th", "col-select");
+    selTh.append(allBox);
+    htr.append(selTh);
     ["User", "Type", "Plan", "Status", "Inbox", "Joined", ""].forEach((h) => htr.append(el("th", null, h)));
     thead.append(htr);
     const tbody = el("tbody");
@@ -145,17 +180,76 @@ async function renderUsers() {
         act.append(" ", manage);
       }
 
-      tr.append(who, type, plan, status, inbox, joined, act);
+      const sel = el("td", "col-select");
+      if (selectable.includes(u)) {
+        const box = el("input");
+        box.type = "checkbox";
+        box.setAttribute("aria-label", "Select " + u.username);
+        box.addEventListener("change", () => { box.checked ? selected.add(u.id) : selected.delete(u.id); refresh(); });
+        boxes.push([box, tr, u]);
+        sel.append(box);
+      }
+      tr.append(sel, who, type, plan, status, inbox, joined, act);
       tbody.append(tr);
     });
 
     table.append(thead, tbody);
     const wrap = el("div", "table-wrap");
     wrap.append(table);
-    body(search, wrap, pager(renderUsers), countLine(data.total, "users"));
+    refresh();
+    body(search, bar, wrap, pager(renderUsers), countLine(data.total, "users"));
   } catch (err) {
     body(search, errorBox(err));
   }
+}
+
+// ---------- Several accounts at once ----------
+function bulkAction(action, list) {
+  if (!list.length) return;
+  const del = action === "delete";
+  const box = el("div", "modal");
+  const head = el("div", "modal-head");
+  const title = el("div");
+  title.append(el("h2", null, (del ? "Delete " : "Suspend ") + list.length + (list.length === 1 ? " account?" : " accounts?")),
+    el("p", null, del ? "Their mail, domains and photos are deleted for good. This can't be undone."
+                      : "They are logged out, can't log in, and mail to them is refused. You can undo this one by one."));
+  head.append(title);
+  const names = el("div", "bulk-names");
+  list.slice(0, 12).forEach((u) => names.append(el("span", "bulk-name", u.username)));
+  if (list.length > 12) names.append(el("span", "sub", "and " + (list.length - 12) + " more"));
+  const field = el("div", "field");
+  const input = el("input", "input");
+  input.autocomplete = "off";
+  if (del) { input.placeholder = "Type DELETE to confirm"; } else { input.placeholder = "Reason (e.g. spam accounts)"; input.maxLength = 300; }
+  field.append(input);
+  const foot = el("div", "modal-foot");
+  foot.style.paddingTop = "18px";
+  const cancel = el("button", "btn", "Cancel");
+  const ok = el("button", "btn btn-danger-solid", del ? "Delete for good" : "Suspend");
+  cancel.type = ok.type = "button";
+  if (del) ok.disabled = true;
+  input.addEventListener("input", () => { if (del) ok.disabled = input.value.trim().toUpperCase() !== "DELETE"; });
+  foot.append(cancel, ok);
+  const inner = el("div", "modal-body");
+  inner.append(names, field);
+  box.append(head, inner, foot);
+  const close = openModal(box);
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", async () => {
+    if (!del && input.value.trim().length < 3) { input.focus(); toast("Please write a short reason.", "error"); return; }
+    setBusy(ok, true, del ? "Deleting…" : "Suspending…");
+    try {
+      const res = await api("/api/admin/users/bulk", { method: "POST", body: {
+        action, ids: list.map((u) => u.id), confirm: del ? input.value.trim() : undefined, reason: del ? undefined : input.value.trim() } });
+      close();
+      const verb = del ? "deleted" : "suspended";
+      toast(res.done.length + " " + verb + (res.skipped.length ? " · " + res.skipped.length + " skipped" : "") + ".", "success");
+      renderUsers();
+    } catch (err) {
+      setBusy(ok, false);
+      toast(err.message, "error");
+    }
+  });
 }
 
 // ---------- Manage one account: Premium, suspend, delete ----------

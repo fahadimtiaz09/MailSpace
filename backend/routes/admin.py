@@ -7,6 +7,8 @@ Account actions (each one is recorded in the audit log too):
   POST /api/admin/users/<id>/unsuspend               let it in again
   POST /api/admin/users/<id>/premium    {days}       give Premium for N days (0 = end Premium now)
   POST /api/admin/users/<id>/delete     {confirm}    delete it for good (type the username)
+  POST /api/admin/users/bulk            {action: "delete"|"suspend", ids: [...], confirm: "DELETE", reason}
+                                                     the same for many accounts at once (up to 100)
 Other admins can't be suspended or deleted here, and an admin can't act on their own account."""
 import io
 
@@ -308,6 +310,51 @@ def delete_user(user_id):
     log_action("delete_user", user)
     delete_account_data(user)
     return jsonify({"ok": True})
+
+
+BULK_LIMIT = 100
+
+
+@admin_bp.post("/users/bulk")
+@admin_required
+def bulk_users():
+    """Delete or suspend several accounts at once. Admin accounts, your own account
+    and already deleted ones are skipped (and counted as skipped)."""
+    from routes.profile import delete_account_data  # avoid an import loop
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+    if action not in ("delete", "suspend"):
+        return error("Choose delete or suspend.")
+    raw = data.get("ids")
+    if not isinstance(raw, list) or not raw:
+        return error("Select at least one account.")
+    if len(raw) > BULK_LIMIT:
+        return error(f"You can change at most {BULK_LIMIT} accounts at once.")
+    ids = [i for i in (parse_object_id(str(x)) for x in raw) if i]
+    reason = " ".join(str(data.get("reason", "")).split())[:300]
+    if action == "delete" and str(data.get("confirm", "")).strip().upper() != "DELETE":
+        return error("Type DELETE to confirm.")
+    if action == "suspend" and len(reason) < 3:
+        return error("Please write a short reason.")
+
+    done, skipped = [], []
+    for user in users.find({"_id": {"$in": ids}}):
+        if user["_id"] == g.user["_id"] or user.get("role") == "admin" or user.get("status") == "deleted" \
+                or (action == "suspend" and user.get("status") == "suspended"):
+            skipped.append(user["username"])
+            continue
+        if action == "delete":
+            log_action("delete_user", user, "bulk")
+            delete_account_data(user)
+        else:
+            users.update_one({"_id": user["_id"]}, {"$set": {
+                "status": "suspended", "suspended_reason": reason, "suspended_at": now_utc(),
+                "suspended_by": g.user["username"]}})
+            presence.delete_many({"user_id": user["_id"]})
+            push_subscriptions.delete_many({"user_id": user["_id"]})
+            log_action("suspend_user", user, reason)
+        done.append(user["username"])
+    return jsonify({"ok": True, "done": done, "skipped": skipped})
 
 
 # ---------- Audit log ----------
