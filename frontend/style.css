@@ -962,7 +962,7 @@ code, kbd { font-family: var(--font-mono); font-size: .9em; }
 .store-row .store-badge img { height: 52px; width: auto; }
 .android-badge {
   display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px 0 14px;
-  border-radius: 8px; background: #000; color: #fff; border: 1px solid #A6A6A6;
+  border-radius: 8px; background: #202020; color: #fff; border: 1px solid #202020; /* same as the Microsoft badge */
   transition: transform var(--t-fast, .15s) ease;
 }
 .android-badge:hover { transform: translateY(-2px); color: #fff; }
