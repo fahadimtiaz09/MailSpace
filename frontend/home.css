@@ -925,3 +925,9 @@ html { scroll-padding-top: 88px; }
   background: rgba(255, 255, 255, .06); color: #E4ECFA; transition: background .2s, color .2s, border-color .2s; }
 .social a svg { width: 18px; height: 18px; }
 .social a:hover { background: #fff; color: #0B1F3A; border-color: #fff; }
+.tc-icon-ts { background: none; }
+.tc-icon-ts svg { width: 26px; height: 26px; }
+.trust-card-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
+.trust-card-wide .tc-result { margin-top: 0; }
+.trust-card-wide .tc-link { margin-top: 0; padding-top: 0; margin-left: auto; }
+@media (max-width: 520px) { .trust-card-wide { flex-direction: column; align-items: flex-start; } .trust-card-wide .tc-link { margin-left: 0; } }
