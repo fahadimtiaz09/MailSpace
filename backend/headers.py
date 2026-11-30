@@ -17,7 +17,7 @@ CSP = "; ".join([
     "default-src 'self'",
     # Google Analytics + Microsoft Clarity (public pages only, see /analytics.js)
     # cdn.ywxi.net = TrustedSite "Certified Secure" badge (loaded on the homepage only)
-    "script-src 'self' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms https://cdn.ywxi.net",
+    "script-src 'self' https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms https://cdn.ywxi.net https://*.ywxi.net https://*.trustedsite.com",
     "style-src 'self' 'unsafe-inline' https:",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data: https:",
