@@ -86,7 +86,8 @@ def give_premium(user_id, days):
         return None
     new_until = extend_premium(user.get("premium_until"), days)
     users.update_one({"_id": user_id},
-                     {"$set": {"premium_until": new_until, "premium_since": user.get("premium_since") or now_utc()}})
+                     {"$set": {"premium_until": new_until, "premium_since": user.get("premium_since") or now_utc()},
+                      "$unset": {"premium_trial": ""}})   # paid: no longer a trial
     return new_until
 
 

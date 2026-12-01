@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
 from database import users
-from plans import LIMITS, is_premium, plan_name, verified_kind
+from plans import LIMITS, is_premium, plan_name, verified_kind, TRIAL_DAYS
 from security import (MAX_ACCOUNTS, note_attempt, contact_address, drop_session_account, is_expired, login_required,
                       now_utc, parse_object_id, rate_limited, session_account_ids, to_iso, usable)
 from email_service import ExternalSendError, external_sending_ready, send_external
@@ -69,6 +69,7 @@ def public_user(user):
         "plan": plan_name(user),
         "verified": verified_kind(user),       # badge: "premium", "team" or None
         "premium_until": to_iso(user.get("premium_until")) if user.get("role") != "admin" else None,
+        "premium_trial": bool(user.get("premium_trial")) and is_premium(user) and user.get("role") != "admin",
     }
 
 
@@ -193,6 +194,11 @@ def signup():
         "terms_accepted_at": created,          # when they tapped "I agree"
         "terms_version": TERMS_VERSION,        # which version of the Terms they agreed to
     }
+    # New regular accounts try Premium free for a month ("use first, pay later").
+    # Nothing is charged: when the trial ends the account simply goes back to Free.
+    if account_type == "regular":
+        user["premium_until"] = created + timedelta(days=TRIAL_DAYS)
+        user["premium_trial"] = True
 
     # Optional account-recovery info
     recovery_email = str(data.get("recovery_email", "")).strip().lower()

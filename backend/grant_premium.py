@@ -20,5 +20,5 @@ if not user:
     sys.exit(1)
 
 until = extend_premium(user.get("premium_until"), days) if days else now_utc()
-users.update_one({"_id": user["_id"]}, {"$set": {"premium_until": until}})
+users.update_one({"_id": user["_id"]}, {"$set": {"premium_until": until}, "$unset": {"premium_trial": ""}})
 print(f"{username}: Premium until {until:%d %b %Y %H:%M} UTC" if days else f"{username}: Premium ended.")

@@ -22,6 +22,9 @@ LIMITS = {
 }
 
 # What can be bought. Amounts are in USDT (1 USDT ≈ 1 US dollar).
+# Free trial for new regular accounts (see routes/auth.py signup)
+TRIAL_DAYS = 30
+
 PRICES = {
     "month": {"amount": "1.00", "days": 30, "label": "1 month"},
     "year": {"amount": "10.00", "days": 365, "label": "1 year"},
@@ -104,6 +107,9 @@ def verified_kind(user):
         return None
     if user.get("role") == "admin":
         return "team"
+    # The blue tick is for paying members; a free trial doesn't get it
+    if user.get("premium_trial"):
+        return None
     return "premium" if is_premium(user) else None
 
 
@@ -125,7 +131,7 @@ def verified_emails(emails):
     result = {e: "team" for e in wanted if e in official}
     rest = [e for e in wanted if e not in result]
     if rest:
-        found = users.find({"$and": [
+        found = users.find({"premium_trial": {"$ne": True}, "$and": [
             {"$or": [{"email": {"$in": rest}}, {"aliases": {"$in": rest}}, {"old_emails": {"$in": rest}}]},
             {"$or": [{"role": "admin"}, {"premium_until": {"$gt": now_utc()}}]},
         ]}, {"email": 1, "aliases": 1, "old_emails": 1, "role": 1, "premium_until": 1})
@@ -145,4 +151,5 @@ def plan_summary(user):
         "plan": plan_name(user),
         "premium_until": premium_until(user).isoformat() if premium_until(user) and user.get("role") != "admin" else None,
         "limits": limits(user),
+        "trial": bool(user.get("premium_trial")) and is_premium(user) and user.get("role") != "admin",
     }

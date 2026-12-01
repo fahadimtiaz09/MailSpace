@@ -593,11 +593,14 @@ async function renderPlan() {
   }
   const premium = p.plan === "premium";
   const rows = el("div");
-  const planName = el("span", "plan-name", premium ? "Premium" : "Free");
-  if (premium) planName.append(verifiedBadge("premium"));
+  const trial = premium && p.trial;
+  const until = p.premium_until
+    ? new Date(p.premium_until).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) : "";
+  const planName = el("span", "plan-name", trial ? "Premium · free trial" : premium ? "Premium" : "Free");
+  if (premium && !trial) planName.append(verifiedBadge("premium"));
   rows.append(settingRow("Current plan", planName,
-    premium && p.premium_until ? "Renews only when you pay again. Active until "
-      + new Date(p.premium_until).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) + "." : null));
+    trial ? "Your free month ends on " + until + ". Nothing is charged: after that you go back to Free unless you pay below. Paying adds your time after the trial and gives you the verified badge."
+      : premium && until ? "Renews only when you pay again. Active until " + until + "." : null));
 
   // Storage bar
   const pct = Math.min(100, Math.round((p.storage.used / p.storage.limit) * 100));
@@ -618,7 +621,7 @@ async function renderPlan() {
       const li = el("li"); li.append(icon("check", "i-sm"), el("span", null, t)); list.append(li);
     });
     const buttons = el("div", "plan-buttons");
-    const month = el("button", "btn btn-primary", "Upgrade · $1 / month");
+    const month = el("button", "btn btn-primary", "Upgrade · $1 / month (launch offer, regular $15)");
     const year = el("button", "btn", "$10 / year");
     month.type = year.type = "button";
     month.addEventListener("click", () => startCheckout("month", month));

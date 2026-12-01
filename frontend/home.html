@@ -25,6 +25,178 @@
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/home.css">
+  <!-- Structured data for Google and AI assistants (schema.org) -->
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://domailit.com/#org",
+   "name": "DoMailit",
+   "url": "https://domailit.com/",
+   "logo": "https://domailit.com/icon-512.png",
+   "email": "support@domailit.com",
+   "founder": [
+    {
+     "@type": "Person",
+     "name": "Fahad Imtiaz"
+    },
+    {
+     "@type": "Person",
+     "name": "Nimra Noor"
+    }
+   ],
+   "sameAs": [
+    "https://www.instagram.com/domailit/",
+    "https://www.facebook.com/share/1KBt61K14Y/",
+    "https://apps.microsoft.com/detail/9NNNDBPCVS3K"
+   ]
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://domailit.com/#site",
+   "name": "DoMailit",
+   "url": "https://domailit.com/",
+   "publisher": {
+    "@id": "https://domailit.com/#org"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "name": "DoMailit",
+   "url": "https://domailit.com/",
+   "applicationCategory": "CommunicationApplication",
+   "operatingSystem": "Web, Windows, Android",
+   "description": "Free email service with a @domailit.com address that works with Gmail and Outlook, voice and video calls from any email, forward and copy protection, screenshot alerts and temporary accounts. Premium adds your own domain.",
+   "publisher": {
+    "@id": "https://domailit.com/#org"
+   },
+   "offers": [
+    {
+     "@type": "Offer",
+     "name": "Free",
+     "price": "0",
+     "priceCurrency": "USD"
+    },
+    {
+     "@type": "Offer",
+     "name": "Premium (1 month)",
+     "price": "1.00",
+     "priceCurrency": "USD"
+    },
+    {
+     "@type": "Offer",
+     "name": "Premium (1 year)",
+     "price": "10.00",
+     "priceCurrency": "USD"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Can I use my own domain?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with Premium. Add it under My domains, publish one TXT record at your DNS provider, and once it's verified you can create up to 10 addresses on it. Today, addresses on your domain send and receive mail between DoMailit accounts; mail to Gmail, Outlook and other providers is sent from your main DoMailit address."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How does domain verification work?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "We give you a TXT record for _domailit.yourdomain containing a unique code. When you click Check now, DoMailit looks the record up on public DNS servers. If the code matches, your domain is verified. A domain can be verified by only one DoMailit account."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is DoMailit secure?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Passwords are hashed, login cookies are protected and HTTPS-only, requests are guarded against cross-site forgery, repeated login attempts are rate-limited, attachments are checked and private to the conversation, and formatted emails open in a locked frame where scripts can't run. DoMailit doesn't offer end-to-end encryption."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I manage multiple domains?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with Premium: up to 3 domains per account, each with up to 10 addresses. Every domain is verified separately."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I send attachments?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Attach up to 5 files of 10 MB each (25 MB each on Premium): JPG, PNG, GIF, PDF, Word (DOC, DOCX) and text files. Messages to outside providers can carry up to 25 MB of attachments in total. Attachments aren't saved with drafts."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How does email authentication work?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "SPF, DKIM and DMARC are DNS records that help receiving servers confirm a message really comes from the domain it claims. DoMailit sends mail to outside providers through Resend from its own sending domain. Setting up SPF, DKIM and DMARC for your custom domain isn't available yet."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I receive email from Gmail or Outlook?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Mail from Gmail, Outlook and other providers arrives at your @domailit.com address, with the sender's name and any images or attachments."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I call someone from DoMailit?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. When another DoMailit user is online, the call buttons on their email light up and you can start a voice or video call over the internet. When the call ends, you both get an email saying how long it lasted."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I stop people forwarding or copying my email?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Turn off \"Allow forwarding\" while you write, and the recipient sees \"Feature disabled by the mail owner\" if they try. Copied text pastes as stars. Screenshots are blocked in the Android app and you're alerted when someone tries on the website. Nothing can stop a photo taken with another phone, so don't send anything you'd never want shared."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is there an app for Windows or Android?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Get DoMailit for Windows from the Microsoft Store, and the Android app right here (Android 6 or newer). DoMailit also works in any browser at domailit.com. Installing on Android: open the downloaded DoMailit.apk. If your phone asks, allow your browser to install unknown apps, then tap Install. On an older phone where it won't install, try this version instead."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is there a free account?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, creating an account is free. Choose a regular account that doesn't expire, or a temporary account that's deleted with its messages after 15 or 30 days."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What does Premium cost and how do I pay?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Premium is $1 for a month or $10 for a year. You pay in Settings → Plan with your Binance account (USDT). Nothing renews by itself: when your time ends you go back to Free, and your mail stays. Custom domains you already added keep working."
+     }
+    }
+   ]
+  }
+ ]
+}
+  </script>
 </head>
 <body class="home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -547,11 +719,12 @@
             <a href="/signup.html" class="btn btn-lg btn-pill btn-block">Create a free account</a>
           </article>
           <article class="price-card premium reveal">
-            <span class="price-tag">Recommended</span>
+            <span class="price-tag">Launch offer</span>
             <h3>Premium <span class="vbadge" title="Verified · DoMailit Premium"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.00,1.40 14.33,3.31 17.30,2.82 18.36,5.64 21.18,6.70 20.69,9.67 22.60,12.00 20.69,14.33 21.18,17.30 18.36,18.36 17.30,21.18 14.33,20.69 12.00,22.60 9.67,20.69 6.70,21.18 5.64,18.36 2.82,17.30 3.31,14.33 1.40,12.00 3.31,9.67 2.82,6.70 5.64,5.64 6.70,2.82 9.67,3.31"/><path d="M7.6 12.3l3 3 5.8-6.2"/></svg></span></h3>
             <p class="price-sub">For professionals and small businesses.</p>
-            <p class="price"><strong>$1</strong><span>per month</span></p>
-            <p class="price-save"><span>Save 17%</span> $10 per year</p>
+            <p class="price"><s class="price-was">$15</s><strong>$1</strong><span>per month</span></p>
+            <p class="price-save"><span>Exclusive launch discount</span> or $10 per year</p>
+            <p class="price-trial"><svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#zap"/></svg><span>Use first, pay later: <b>1 month free</b> when you sign up</span></p>
             <ul>
               <li><svg class="i i-sm"><use href="/icons.svg#check"/></svg>Everything in Free</li>
               <li><svg class="i i-sm"><use href="/icons.svg#check"/></svg>Your own domain: up to 3 domains</li>
@@ -562,7 +735,8 @@
               <li><svg class="i i-sm"><use href="/icons.svg#check"/></svg><span>Verified badge <span class="vbadge" title="Verified · DoMailit Premium"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12.00,1.40 14.33,3.31 17.30,2.82 18.36,5.64 21.18,6.70 20.69,9.67 22.60,12.00 20.69,14.33 21.18,17.30 18.36,18.36 17.30,21.18 14.33,20.69 12.00,22.60 9.67,20.69 6.70,21.18 5.64,18.36 2.82,17.30 3.31,14.33 1.40,12.00 3.31,9.67 2.82,6.70 5.64,5.64 6.70,2.82 9.67,3.31"/><path d="M7.6 12.3l3 3 5.8-6.2"/></svg></span> next to your name, on every email you send in DoMailit</span></li>
               <li><svg class="i i-sm"><use href="/icons.svg#check"/></svg>Pay with Binance (USDT), nothing renews by itself</li>
             </ul>
-            <a href="/settings.html#plan" class="btn btn-lg btn-pill btn-block btn-premium">Get Premium <svg class="i i-sm arrow" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>
+            <a href="/signup.html" class="btn btn-lg btn-pill btn-block btn-premium js-guest">Start 1 month free <svg class="i i-sm arrow" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>
+            <a href="/settings.html#plan" class="btn btn-lg btn-pill btn-block btn-premium js-member hidden">Get Premium <svg class="i i-sm arrow" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>
           </article>
         </div>
       </div>
@@ -644,7 +818,7 @@
           </details>
           <details>
             <summary>What does Premium cost and how do I pay?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
-            <div class="faq-a"><p>Premium is $1 for a month or $10 for a year. You pay in Settings → Plan with your Binance account (USDT). Nothing renews by itself: when your time ends you go back to Free, and your mail stays. Custom domains you already added keep working.</p></div>
+            <div class="faq-a"><p>New accounts get Premium free for their first month, so you can use it first and pay later. After that, Premium is $1 for a month (launch offer, regular price $15) or $10 for a year. You pay in Settings → Plan with your Binance account (USDT). Nothing renews by itself: when your time ends you go back to Free, and your mail stays. Custom domains you already added keep working.</p></div>
           </details>
         </div>
       </div>
@@ -739,6 +913,7 @@
         <a href="#domains">Domain management</a>
         <a href="#security">Security</a>
         <a href="#pricing">Pricing</a>
+        <a href="/domailit-vs-gmail.html">DoMailit vs Gmail</a>
       </nav>
       <nav class="footer-col" aria-label="Account">
         <h3>Account</h3>

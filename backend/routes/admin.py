@@ -291,12 +291,13 @@ def set_premium(user_id):
     if days < 0 or days > 3660:
         return error("Choose how many days (0 ends Premium).")
     if days == 0:
-        users.update_one({"_id": user["_id"]}, {"$unset": {"premium_until": ""}})
+        users.update_one({"_id": user["_id"]}, {"$unset": {"premium_until": "", "premium_trial": ""}})
         log_action("end_premium", user)
         return jsonify({"ok": True, "premium_until": None})
     until = extend_premium(user.get("premium_until"), days)
     users.update_one({"_id": user["_id"]}, {"$set": {"premium_until": until,
-                                                     "premium_since": user.get("premium_since") or now_utc()}})
+                                                     "premium_since": user.get("premium_since") or now_utc()},
+                                            "$unset": {"premium_trial": ""}})
     log_action("give_premium", user, f"{days} days")
     return jsonify({"ok": True, "premium_until": to_iso(until)})
 

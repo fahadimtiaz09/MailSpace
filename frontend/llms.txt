@@ -1,0 +1,36 @@
+# DoMailit
+
+> DoMailit (https://domailit.com) is a free email service. You get your own @domailit.com address that sends to and receives from Gmail, Outlook and every other provider, with voice and video calls built in and privacy controls for what you send. It runs on the web, on Windows (Microsoft Store) and on Android.
+
+## What DoMailit does
+
+- Free @domailit.com email address that works with Gmail, Outlook and other providers
+- Voice and video calls between DoMailit users, started from an email
+- Privacy controls: the sender can turn off forwarding, copied text pastes as stars, screenshot alerts on the website and screenshots blocked in the Android app
+- Temporary accounts that are deleted with their mail after 15 or 30 days
+- Several accounts signed in at once
+- Apps for Windows (Microsoft Store) and Android
+
+## Plans
+
+- Free: $0, 2 accounts signed in at once, 10 MB per attachment, 1 GB storage
+- Premium: $1 per month or $10 per year, paid with Binance (USDT), nothing renews by itself. Adds up to 3 custom domains with 10 addresses each, 25 MB per attachment, 10 GB storage, up to 5 accounts at once and a verified badge
+
+## Security
+
+- HTTPS only, rated A+ by Qualys SSL Labs, Mozilla Observatory and Security Headers; HSTS preloaded
+- Passwords stored as scrypt hashes; rate-limited login; CSRF protection
+- Database hosted on MongoDB Atlas with encryption at rest
+- DoMailit does not offer end-to-end encryption
+
+## Pages
+
+- [Home](https://domailit.com/): features, pricing and FAQ
+- [DoMailit vs Gmail](https://domailit.com/domailit-vs-gmail.html): how the two compare
+- [Create a free account](https://domailit.com/signup.html)
+- [Privacy policy](https://domailit.com/privacy.html)
+- [Terms of service](https://domailit.com/terms.html)
+
+## Contact
+
+support@domailit.com

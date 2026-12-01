@@ -968,3 +968,11 @@ html { scroll-padding-top: 88px; }
 .trust-badges .android-badge .i, .trust-badges .android-badge svg { width: 24px; height: 24px; }
 .trust-badges .android-badge strong { font-size: 1.02rem; }
 .trust-badges .android-badge small { font-size: .68rem; opacity: .85; }
+
+/* Pricing: launch offer + free month */
+.price-was { font-size: 1.4rem; font-weight: 700; color: #94A3B8; text-decoration-thickness: 2px; text-decoration-color: #F87171; }
+.price-card.premium .price-was { color: #9DB2DA; }
+.price-trial { display: flex; align-items: center; gap: 8px; margin: -10px 0 22px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(250, 204, 21, .14); border: 1px solid rgba(250, 204, 21, .35); color: #FDE68A; font-size: .9rem; }
+.price-trial b { color: #fff; }
+.price-trial .i { color: #FACC15; flex: none; }
