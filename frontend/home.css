@@ -899,7 +899,8 @@ html { scroll-padding-top: 88px; }
 .trust-head { text-align: center; max-width: 620px; margin: 0 auto 26px; }
 .trust-head h3 { font-size: 1.5rem; letter-spacing: -.02em; }
 .trust-head p { margin-top: 8px; color: var(--text-2); }
-.trust-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.trust-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1180px) { .trust-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .trust-card { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 16px; border: 1px solid var(--border);
   background: var(--bg); color: inherit; text-decoration: none; transition: border-color .2s, transform .2s, box-shadow .2s; }
 .trust-card:hover { border-color: rgba(37, 99, 235, .45); transform: translateY(-2px); box-shadow: 0 16px 30px -22px rgba(15, 40, 90, .45); }
@@ -931,3 +932,39 @@ html { scroll-padding-top: 88px; }
 .trust-card-wide .tc-result { margin-top: 0; }
 .trust-card-wide .tc-link { margin-top: 0; padding-top: 0; margin-left: auto; }
 @media (max-width: 520px) { .trust-card-wide { flex-direction: column; align-items: flex-start; } .trust-card-wide .tc-link { margin-left: 0; } }
+/* Logos in "Why trust" cards (official files in /badges/, used with each company's permission).
+   A card shows its logo when the file exists; otherwise the icon and name stay. */
+.tc-logo { display: block; height: 24px; width: auto; max-width: 150px; object-fit: contain; }
+.tc-top.has-logo .tc-icon, .tc-top.has-logo .tc-tool { display: none; }
+
+/* Why trust: every check as one row (like the TrustedSite row), columns lined up */
+.trust-grid { grid-template-columns: 1fr !important; gap: 10px; }
+.trust-card, .trust-card-wide {
+  display: grid; grid-column: auto; grid-template-columns: 230px 210px minmax(0, 1fr) auto;
+  align-items: center; gap: 8px 20px; padding: 16px 22px;
+}
+.trust-card .tc-result { margin-top: 0; font-size: 1.3rem; line-height: 1.2; }
+.trust-card .tc-grade { font-size: 1.5rem; }
+.trust-card .tc-link { margin: 0; padding: 0; white-space: nowrap; }
+.trust-card .tc-tool { font-size: .95rem; color: var(--text); }
+.trust-card:hover { transform: none; }
+@media (max-width: 900px) {
+  .trust-card, .trust-card-wide { grid-template-columns: 1fr auto; gap: 4px 14px; }
+  .trust-card .tc-top { grid-column: 1 / -1; }
+  .trust-card .tc-note { grid-column: 1 / -1; grid-row: 3; }
+  .trust-card .tc-link { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 520px) {
+  .trust-card, .trust-card-wide { grid-template-columns: 1fr; }
+  .trust-card .tc-result { font-size: 1.15rem; }
+  .trust-card .tc-note { grid-row: auto; }
+  .trust-card .tc-link { grid-column: 1; grid-row: auto; margin-top: 4px; }
+}
+
+/* Footer: Why trust DoMailit, as badges */
+.certified .cert-sub { margin: -4px 0 16px; color: #9FB2D3; font-size: .9rem; }
+.trust-badges { display: flex; flex-wrap: wrap; gap: 10px; }
+.trust-badges .android-badge { height: 52px; padding: 0 16px 0 12px; }
+.trust-badges .android-badge .i, .trust-badges .android-badge svg { width: 24px; height: 24px; }
+.trust-badges .android-badge strong { font-size: 1.02rem; }
+.trust-badges .android-badge small { font-size: .68rem; opacity: .85; }

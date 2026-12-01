@@ -161,3 +161,11 @@
     });
   }
 })();
+
+// "Why trust" cards: show a company logo only if its file in /badges/ loads
+document.querySelectorAll(".tc-logo").forEach((img) => {
+  const ok = () => img.parentElement.classList.add("has-logo");
+  const bad = () => img.remove();
+  if (img.complete) (img.naturalWidth ? ok() : bad());
+  else { img.addEventListener("load", ok); img.addEventListener("error", bad); }
+});
