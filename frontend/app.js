@@ -1420,8 +1420,11 @@ function onCaptureKey(event) {
 }
 function onCaptureKeyDown(event) {
   if (isAdmin()) return;
-  // Windows key / Win+Shift+S (Snipping Tool), Mac Cmd+Shift+3/4/5
-  if (event.key === "Meta" || event.key === "OS" || (event.metaKey && event.shiftKey)) {
+  // Only real capture shortcuts count — the Windows key alone (Start menu, Win+D, Win+E…) does not:
+  //   Windows: Win+Shift(+S) = Snipping Tool, Win+Alt = Game Bar capture
+  //   Mac:     Cmd+Shift(+3/4/5)
+  const winKey = event.metaKey || event.key === "Meta" || event.key === "OS";
+  if (winKey && (event.shiftKey || event.altKey)) {
     captureKeyAt = Date.now();
     blurMail(1500);
   }
