@@ -16,6 +16,7 @@ import re
 from flask import Blueprint, g, jsonify, request, send_file
 from pymongo import DESCENDING
 
+import crypto
 from config import Config
 from database import (addresses, attachment_files, audit_logs, domains,
                       mailboxes, messages, presence, users)
@@ -122,8 +123,13 @@ def list_all_messages():
     if user_id:
         query["$or"] = [{"sender_id": user_id}, {"recipient_ids": user_id}]
     if q:
-        text = {"$regex": q, "$options": "i"}
-        and_terms = [{"$or": [{"sender_email": text}, {"to_emails": text}, {"subject": text}]}]
+        text = {"$regex": re.escape(q), "$options": "i"}
+        # Subjects are encrypted: match them through the blind index (old plain subjects by text)
+        by_subject = [{"subject": text}]
+        tokens = crypto.query_tokens(q) if crypto.ENABLED else []
+        if tokens:
+            by_subject.append({"search_tokens": {"$all": tokens}})
+        and_terms = [{"$or": [{"sender_email": text}, {"to_emails": text}] + by_subject}]
         if "$or" in query:
             query = {"$and": [{"is_draft": {"$ne": True}}, {"$or": query.pop("$or")}] + and_terms}
         else:

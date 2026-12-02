@@ -27,6 +27,7 @@ if os.path.exists(ENV_FILE):
                 key, value = line.split("=", 1)
                 os.environ.setdefault(key.strip(), value.strip())
 
+import crypto  # noqa: E402
 from config import Config  # noqa: E402
 from database import calls, mailboxes, messages, users  # noqa: E402
 
@@ -65,10 +66,14 @@ def rename(old_username, new_username):
     m = messages.update_many(
         {"$or": [{"sender_email": old_email}, {"to_emails": old_email}]},
         [{"$set": {"sender_email": one("$sender_email"), "to_emails": each("$to_emails")}}])
+    # Search: add the new address to the blind index (and to old plain search_text, if any)
+    new_tokens = crypto.search_tokens(new_email) if crypto.ENABLED else []
     b = mailboxes.update_many(
         {"$or": [{"from_email": old_email}, {"to_emails": old_email}]},
         [{"$set": {"from_email": one("$from_email"), "to_emails": each("$to_emails"),
-                   "search_text": {"$concat": [{"$ifNull": ["$search_text", ""]}, " " + new_email]}}}])
+                   "search_tokens": {"$setUnion": [{"$ifNull": ["$search_tokens", []]}, new_tokens]},
+                   "search_text": {"$cond": [{"$ifNull": ["$search_text", False]},
+                                             {"$concat": ["$search_text", " " + new_email]}, "$$REMOVE"]}}}])
     c = calls.update_many(
         {"$or": [{"caller_email": old_email}, {"callee_email": old_email}]},
         [{"$set": {"caller_email": one("$caller_email"), "callee_email": one("$callee_email")}}])

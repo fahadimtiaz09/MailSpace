@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, g, jsonify, request, send_file, send_f
 from pymongo import DESCENDING
 from werkzeug.utils import secure_filename
 
+import crypto
 from config import Config
 from database import addresses, attachment_files, domains, mailboxes, messages, users
 from routes.domains import allowed_from_addresses
@@ -216,7 +217,13 @@ def list_messages():
 
     search = request.args.get("q", "").strip().lower()[:100]
     if search:
-        query["search_text"] = {"$regex": re.escape(search)}  # escape = treat as plain text
+        # Emails saved before encryption still have a plain search_text (escape = treat as plain text)
+        found_by = [{"search_text": {"$regex": re.escape(search)}}]
+        tokens = crypto.query_tokens(search) if crypto.ENABLED else []
+        if tokens:
+            # Encrypted emails: every word typed must be in the blind index (HMAC-SHA-256 of each word)
+            found_by.insert(0, {"search_tokens": {"$all": tokens}})
+        query["$or"] = found_by
 
     total = mailboxes.count_documents(query)
     total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)

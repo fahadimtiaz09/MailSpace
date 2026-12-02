@@ -79,7 +79,8 @@ def storage_used(user_id, fresh=False):
             "from": "messages", "localField": "message_id", "foreignField": "_id", "as": "m",
             "pipeline": [{"$project": {"bytes": {"$add": [
                 {"$sum": {"$ifNull": ["$attachments.size", []]}},
-                {"$strLenBytes": {"$ifNull": ["$body", ""]}},
+                # body_size = size of the real text (the encrypted text is longer)
+                {"$ifNull": ["$body_size", {"$strLenBytes": {"$ifNull": ["$body", ""]}}]},
             ]}}}],
         }},
         {"$unwind": "$m"},

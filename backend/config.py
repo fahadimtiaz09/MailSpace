@@ -7,6 +7,10 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # the main project folder
 load_dotenv(BASE_DIR / ".env")
+# On the server the settings live in /etc/domailit.env (systemd loads it for the app;
+# this lets scripts like encrypt_mail.py read it too). Existing values are not overwritten.
+if os.path.exists("/etc/domailit.env") and os.access("/etc/domailit.env", os.R_OK):
+    load_dotenv("/etc/domailit.env")
 
 
 class Config:

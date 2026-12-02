@@ -162,7 +162,7 @@ def upload_avatar():
         return error("Use a PNG, JPG, GIF or WebP picture.")
 
     user = g.user
-    file_id = attachment_files.put(data, filename=f"avatar-{user['_id']}", content_type=kind)
+    file_id = attachment_files.put(data, plain=True, filename=f"avatar-{user['_id']}", content_type=kind)
     version = int(now_utc().timestamp())
     users.update_one({"_id": user["_id"]}, {"$set": {"avatar_file_id": file_id, "avatar_version": version}})
     remove_avatar_file(user)  # the old picture

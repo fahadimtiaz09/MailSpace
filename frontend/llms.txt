@@ -20,6 +20,7 @@
 
 - HTTPS only, rated A+ by Qualys SSL Labs, Mozilla Observatory and Security Headers; HSTS preloaded
 - Passwords stored as scrypt hashes; rate-limited login; CSRF protection
+- Email content and attachments encrypted at rest with AES-256-GCM (key kept outside the database); search uses an HMAC-SHA-256 blind index
 - Database hosted on MongoDB Atlas with encryption at rest
 - DoMailit does not offer end-to-end encryption
 

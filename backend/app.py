@@ -188,6 +188,9 @@ try:
     init_safety_indexes()
     init_premium_indexes()
     print("[OK] Connected to MongoDB. Indexes are ready.")
+    import crypto
+    print("[OK] Email encryption at rest: ON (AES-256-GCM, HMAC-SHA-256 search)" if crypto.ENABLED
+          else "[WARN] Email encryption at rest: OFF (set DATA_ENCRYPTION_KEY to turn it on)", flush=True)
 except Exception as exc:
     print("[ERROR] Could not connect to MongoDB:", exc)
     print("Check MONGODB_URI in your .env file and Network Access in Atlas.")

@@ -15,12 +15,18 @@ mailboxes  one document per USER per message: that user's own copy
            Sara's copy is not affected.
            {_id, user_id, message_id, folder, previous_folder, is_read,
             is_starred, from_email, to_emails, subject, snippet,
-            search_text, has_attachments, created_at}
+            search_tokens, has_attachments, created_at}
+
+Encryption at rest (crypto.py, sealed.py): subject, body, body_html, snippet,
+attachment names and files are stored AES-256-GCM encrypted ("enc:v1:...").
+search_tokens is an HMAC-SHA-256 blind index used for search. The wrappers
+below encrypt on write and decrypt on read, so routes work with plain text.
 """
 from pymongo import ASCENDING, DESCENDING, MongoClient
 from gridfs import GridFS
 
 from config import Config, check_config
+from sealed import MAILBOX_FIELDS, MESSAGE_FIELDS, REPORT_FIELDS, SealedCollection, SealedFiles
 
 check_config()
 
@@ -28,18 +34,18 @@ client = MongoClient(Config.MONGODB_URI, tz_aware=True, serverSelectionTimeoutMS
 db = client[Config.MONGODB_DATABASE]
 
 users = db["users"]
-messages = db["messages"]
-mailboxes = db["mailboxes"]
+messages = SealedCollection(db["messages"], MESSAGE_FIELDS, "message")
+mailboxes = SealedCollection(db["mailboxes"], MAILBOX_FIELDS, "mailbox")
 domains = db["domains"]
 addresses = db["addresses"]
 presence = db["presence"]    # last time each user's website/app said "I'm online"
 calls = db["calls"]          # voice calls (who, when, how long)
 audit_logs = db["audit_logs"]  # record of every admin review of a user's mail
-reports = db["reports"]        # emails users reported to the admins (spam, scam, harassment)
+reports = SealedCollection(db["reports"], REPORT_FIELDS, "report")  # emails users reported to the admins (spam, scam, harassment)
 payments = db["payments"]        # Premium purchases through Binance Pay
 rate_limits = db["rate_limits"]  # recent login/sign-up attempts, shared by all server workers
 # Attachment files are stored inside MongoDB (GridFS), because the online server's disk is temporary
-attachment_files = GridFS(db, collection="attachment_files")
+attachment_files = SealedFiles(GridFS(db, collection="attachment_files"))  # files are stored encrypted
 
 
 def init_indexes():
@@ -56,6 +62,8 @@ def init_indexes():
     mailboxes.create_index([("user_id", ASCENDING), ("folder", ASCENDING), ("created_at", DESCENDING)])
     mailboxes.create_index([("user_id", ASCENDING), ("is_starred", ASCENDING), ("created_at", DESCENDING)])
     mailboxes.create_index("message_id")
+    # Search: the blind index (HMAC-SHA-256 of each word), only inside one user's mail
+    mailboxes.create_index([("user_id", ASCENDING), ("search_tokens", ASCENDING)])
 
     messages.create_index("sender_id")
     messages.create_index("attachments.id")

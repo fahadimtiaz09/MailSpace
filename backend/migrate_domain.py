@@ -35,14 +35,16 @@ def migrate(old_domain):
     b = mailboxes.update_many({}, [{"$set": {
         "from_email": swap("$from_email"),
         "to_emails": swap_list("$to_emails"),
-        "search_text": swap("$search_text"),
+        # old plain search text only (encrypted emails: run  python encrypt_mail.py --reindex  afterwards)
+        "search_text": {"$cond": [{"$ifNull": ["$search_text", False]}, swap("$search_text"), "$$REMOVE"]},
     }}])
     c = calls.update_many({}, [{"$set": {
         "caller_email": swap("$caller_email"),
         "callee_email": swap("$callee_email"),
     }}])
     return (f"[MIGRATE] {old} → {new}: users {u.modified_count}, messages {m.modified_count}, "
-            f"mailbox entries {b.modified_count}, calls {c.modified_count}")
+            f"mailbox entries {b.modified_count}, calls {c.modified_count}. "
+            "Then run: python encrypt_mail.py --reindex  (so search finds the new addresses)")
 
 
 if __name__ == "__main__":
