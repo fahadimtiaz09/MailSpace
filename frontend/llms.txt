@@ -38,6 +38,14 @@
 - [Privacy policy](https://domailit.com/privacy.html)
 - [Terms of service](https://domailit.com/terms.html)
 
+## Screenshots
+
+- [Inbox with call buttons](https://domailit.com/screenshots/domailit-inbox-calls.webp)
+- [Inbox on a phone](https://domailit.com/screenshots/domailit-mobile-inbox.webp)
+- [Incoming video call](https://domailit.com/screenshots/domailit-incoming-video-call-mobile.webp)
+- [Two-step verification settings](https://domailit.com/screenshots/domailit-two-step-verification.webp)
+- [Dark mode](https://domailit.com/screenshots/domailit-inbox-dark-mode.webp)
+
 ## Contact
 
 support@domailit.com

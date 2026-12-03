@@ -976,3 +976,27 @@ html { scroll-padding-top: 88px; }
   background: rgba(250, 204, 21, .14); border: 1px solid rgba(250, 204, 21, .35); color: #FDE68A; font-size: .9rem; }
 .price-trial b { color: #fff; }
 .price-trial .i { color: #FACC15; flex: none; }
+
+/* ---------- Screenshots ---------- */
+.shots { padding: 110px 0; }
+.shots-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 22px; }
+.shot { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--border);
+  background: var(--surface); box-shadow: 0 18px 50px rgba(15, 30, 60, .10); object-fit: cover; object-position: top; }
+.shot-wide img, .shot-full img { aspect-ratio: 16 / 10; }
+.shot-phone img { aspect-ratio: 8 / 10; }
+.shot-full { grid-column: 1 / -1; }
+.shot-full img { aspect-ratio: 16 / 7.5; }
+.shots-grid .shot:nth-child(3) { order: 4; }   /* phone call next to the security screen, on the right */
+.shots-grid .shot:nth-child(4) { order: 3; }
+.shots-grid .shot:nth-child(5) { order: 5; }
+.shot figcaption { font-size: .92rem; color: var(--text-2); line-height: 1.5; }
+.shot figcaption strong { color: var(--text); font-weight: 650; }
+:root[data-theme="dark"] .shot img { box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+@media (max-width: 860px) {
+  .shots { padding: 80px 0; }
+  .shots-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .shot-wide, .shot-full { grid-column: 1 / -1; }
+  .shots-grid .shot { order: 0 !important; }
+  .shot-phone img { aspect-ratio: 6 / 10; }
+}
