@@ -1,4 +1,5 @@
 """app.py — starts the DoMailit server (locally and online)."""
+import hashlib
 import json
 import os
 import re
@@ -20,6 +21,7 @@ from routes.contact import contact_bp
 from routes.messages import messages_bp
 from routes.push import init_push_indexes, push_bp
 from routes.premium import init_premium_indexes, premium_bp
+from routes.twofa import twofa_bp
 from routes.safety import init_safety_indexes, safety_bp
 from headers import add_security_headers
 from security import csrf_protect, set_csrf_cookie
@@ -34,6 +36,31 @@ ERROR_TEXT = {
 
 # Cookie banner + Google Analytics / Microsoft Clarity (loaded only after "Accept").
 ANALYTICS_JS = (Path(__file__).resolve().parent / "analytics_template.js").read_text(encoding="utf-8")
+
+_apk_hashes = {}
+
+
+def apk_sha256(path):
+    """SHA-256 of an APK, so people can check their download is the real one.
+    Worked out once per file version (size + time it was copied)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (path, st.st_size, st.st_mtime)
+    if key not in _apk_hashes:
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        for old in [k for k in _apk_hashes if k[0] == path]:
+            del _apk_hashes[old]  # forget the previous version of this file
+        _apk_hashes[key] = digest.hexdigest()
+    return _apk_hashes[key]
+
+
+APK_FILES = {"arm64": "DoMailit-arm64.apk", "all": "DoMailit-universal.apk"}
+
 
 def create_app():
     app = Flask(__name__, static_folder=str(Config.FRONTEND_DIR), static_url_path="")
@@ -59,6 +86,7 @@ def create_app():
     app.register_blueprint(contact_bp)
     app.register_blueprint(safety_bp)
     app.register_blueprint(premium_bp)
+    app.register_blueprint(twofa_bp)
 
     @app.route("/")
     def home():
@@ -75,8 +103,7 @@ def create_app():
     @app.route("/download/android")
     @app.route("/download/android/<variant>")
     def download_android(variant="arm64"):
-        files = {"arm64": "DoMailit-arm64.apk", "all": "DoMailit-universal.apk"}
-        name = files.get(variant)
+        name = APK_FILES.get(variant)
         if name is None or not os.path.isfile(os.path.join(Config.DOWNLOADS_DIR, name)):
             return send_from_directory(Config.FRONTEND_DIR, "404.html"), 404
         response = send_from_directory(Config.DOWNLOADS_DIR, name, as_attachment=True,
@@ -97,8 +124,14 @@ def create_app():
             build = int(info["build"])
         except (OSError, ValueError, KeyError, TypeError):
             return jsonify({"error": "No Android version published yet."}), 404
+        sha256 = {}
+        for variant, name in APK_FILES.items():
+            digest = apk_sha256(os.path.join(Config.DOWNLOADS_DIR, name))
+            if digest:
+                sha256[variant] = digest
         return jsonify({"version_name": str(info.get("version_name", "")), "build": build,
-                        "url": "/download/android", "notes": str(info.get("notes", ""))[:500]})
+                        "url": "/download/android", "notes": str(info.get("notes", ""))[:500],
+                        "sha256": sha256})
 
     # Windows app (Microsoft Store): links to domailit.com open in the DoMailit app.
     # Windows reads this file to check that the app really belongs to this website.

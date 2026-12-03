@@ -102,3 +102,22 @@ function formatSize(bytes) {
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
+// Android download fingerprint (SHA-256), filled in wherever [data-apk-hash] is on the page
+(function showApkHash() {
+  const boxes = document.querySelectorAll("[data-apk-hash]");
+  if (!boxes.length) return;
+  fetch("/api/app/android", { credentials: "same-origin" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info) => {
+      if (!info || !info.sha256 || !info.sha256.arm64) return;
+      boxes.forEach((box) => {
+        box.querySelectorAll("code[data-variant]").forEach((code) => {
+          const value = info.sha256[code.dataset.variant];
+          if (value) code.textContent = value;
+          else if (code.closest(".apk-hash-alt")) code.closest(".apk-hash-alt").remove();
+        });
+        box.classList.remove("hidden");
+      });
+    })
+    .catch(() => {});
+})();

@@ -371,6 +371,221 @@ document.getElementById("security-q-btn").addEventListener("click", () => {
 });
 document.getElementById("logout-here").addEventListener("click", () => Shell.signOut(false));
 
+// ---------- Two-step verification ----------
+function twofaModal(title, intro) {
+  const box = el("div", "modal");
+  const head = el("div", "modal-head");
+  const headText = el("div");
+  const p = el("p", null, intro);
+  headText.append(el("h2", null, title), p);
+  head.append(headText);
+  const body = el("div", "modal-body");
+  const msg = el("div", "alert alert-error hidden");
+  msg.setAttribute("role", "alert");
+  body.append(msg);
+  const foot = el("div", "modal-foot");
+  box.append(head, body, foot);
+  return {
+    box, body, foot, intro: p,
+    error(text) { msg.textContent = text; msg.classList.remove("hidden"); },
+    clearError() { msg.classList.add("hidden"); },
+  };
+}
+
+function inputField(label, { type = "text", placeholder = "", numeric = false } = {}) {
+  const field = el("div", "field");
+  const id = "f" + Math.random().toString(36).slice(2);
+  const lab = el("label", null, label);
+  lab.htmlFor = id;
+  const input = el("input", "input" + (numeric ? " twofa-input" : ""));
+  input.id = id;
+  input.type = type;
+  if (placeholder) input.placeholder = placeholder;
+  if (numeric) {
+    input.inputMode = "numeric";
+    input.autocomplete = "one-time-code";
+    input.maxLength = 12;
+  }
+  if (type === "password") input.autocomplete = "current-password";
+  field.append(lab, input);
+  return { field, input };
+}
+
+function footButtons(m, cancelText, okText, okClass = "btn btn-primary") {
+  const cancel = el("button", "btn", cancelText);
+  const ok = el("button", okClass, okText);
+  cancel.type = ok.type = "button";
+  m.foot.replaceChildren(cancel, ok);
+  return { cancel, ok };
+}
+
+function showBackupCodes(m, codes, close) {
+  m.clearError();
+  m.body.replaceChildren(m.body.firstChild);  // keep the (hidden) error box
+  m.box.querySelector("h2").textContent = "Save your backup codes";
+  m.intro.textContent = "If you lose your phone, each code lets you log in once. Keep them somewhere safe, like a password manager. They won't be shown again.";
+  const grid = el("div", "backup-grid");
+  codes.forEach((c) => grid.append(el("code", null, c)));
+  const tools = el("div");
+  tools.style.cssText = "display:flex; gap:8px; flex-wrap:wrap";
+  const text = "DoMailit backup codes (" + (Shell.user?.email || "") + ")\n" +
+    "Each code works once.\n\n" + codes.join("\n") + "\n";
+  const download = el("button", "btn btn-sm");
+  download.type = "button";
+  download.append(icon("download", "i-sm"), el("span", null, "Download"));
+  download.addEventListener("click", () => {
+    const a = el("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "domailit-backup-codes.txt";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  tools.append(copyButton(codes.join("\n"), "Copy all"), download);
+  m.body.append(grid, tools);
+  const done = el("button", "btn btn-primary", "I've saved them");
+  done.type = "button";
+  done.addEventListener("click", close);
+  m.foot.replaceChildren(done);
+}
+
+async function refreshTwoFactor() {
+  let st;
+  try { st = await api("/api/auth/2fa"); } catch { return; }
+  const pill = document.getElementById("twofa-pill");
+  const note = document.getElementById("twofa-note");
+  const actions = document.getElementById("twofa-actions");
+  pill.textContent = st.enabled ? "On" : "Off";
+  pill.classList.toggle("on", st.enabled);
+  if (st.enabled) {
+    const left = st.backup_codes_left;
+    note.textContent = "Logging in needs your password and a code from your authenticator app. " +
+      (left ? `${left} backup code${left === 1 ? "" : "s"} left.` : "No backup codes left — make new ones.");
+    const codes = el("button", "btn btn-sm");
+    codes.type = "button";
+    codes.append(icon("key", "i-sm"), el("span", null, "Backup codes"));
+    codes.addEventListener("click", newBackupCodesDialog);
+    const off = el("button", "btn btn-sm btn-danger");
+    off.type = "button";
+    off.append(el("span", null, "Turn off"));
+    off.addEventListener("click", turnOffDialog);
+    actions.replaceChildren(codes, off);
+  } else {
+    note.textContent = "Ask for a code from an authenticator app (like Google Authenticator) every time you log in, so a stolen password isn't enough.";
+    const on = el("button", "btn btn-sm btn-primary");
+    on.type = "button";
+    on.append(icon("shield", "i-sm"), el("span", null, "Turn on"));
+    on.addEventListener("click", turnOnDialog);
+    actions.replaceChildren(on);
+  }
+}
+
+function turnOnDialog() {
+  const m = twofaModal("Turn on two-step verification",
+    "You'll need an authenticator app on your phone, like Google Authenticator or Microsoft Authenticator. First, confirm your password.");
+  const pw = inputField("Current password", { type: "password" });
+  m.body.append(pw.field);
+  const close = openModal(m.box, { dismissible: true });
+  let { cancel, ok } = footButtons(m, "Cancel", "Continue");
+  cancel.addEventListener("click", close);
+  pw.input.addEventListener("keydown", (e) => { if (e.key === "Enter") ok.click(); });
+
+  ok.addEventListener("click", async () => {
+    m.clearError();
+    setBusy(ok, true, "Checking…");
+    let setup;
+    try {
+      setup = await api("/api/auth/2fa/setup", { method: "POST", body: { password: pw.input.value } });
+    } catch (err) {
+      setBusy(ok, false);
+      return m.error(err.message);
+    }
+    // Step 2: scan the QR code, then type the code
+    m.intro.textContent = "Scan this code with your authenticator app, then type the 6-digit code it shows.";
+    const qrRow = el("div", "twofa-qr");
+    const qrBox = el("div", "qr-box");
+    qrBox.innerHTML = setup.qr_svg;  // made by our own server (backend/qr.py)
+    const steps = el("ol");
+    steps.append(el("li", null, "Open your authenticator app and tap + (Add account)."),
+      el("li", null, "Choose “Scan a QR code” and point your camera here."),
+      el("li", null, "Can't scan? Choose “Enter a setup key” and type the key below."));
+    qrRow.append(qrBox, steps);
+    const secret = el("div", "twofa-secret");
+    secret.append(el("code", null, setup.secret), copyButton(setup.secret.replace(/\s/g, ""), "Copy"));
+    const code = inputField("6-digit code from the app", { placeholder: "123456", numeric: true });
+    m.body.replaceChildren(m.body.firstChild, qrRow, secret, code.field);
+    ({ cancel, ok } = footButtons(m, "Cancel", "Turn on"));
+    cancel.addEventListener("click", close);
+    code.input.focus();
+    const submit = async () => {
+      m.clearError();
+      setBusy(ok, true, "Turning on…");
+      try {
+        const res = await api("/api/auth/2fa/enable", { method: "POST", body: { code: code.input.value } });
+        toast("Two-step verification is on.", "success");
+        refreshTwoFactor();
+        showBackupCodes(m, res.backup_codes, close);
+      } catch (err) {
+        setBusy(ok, false);
+        m.error(err.message);
+        code.input.select();
+      }
+    };
+    ok.addEventListener("click", submit);
+    code.input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+  });
+}
+
+function turnOffDialog() {
+  const m = twofaModal("Turn off two-step verification",
+    "Logging in will need only your password again. Confirm with your password and a code from your app (or a backup code).");
+  const pw = inputField("Current password", { type: "password" });
+  const code = inputField("Code from your app", { placeholder: "123456", numeric: true });
+  m.body.append(pw.field, code.field);
+  const close = openModal(m.box);
+  const { cancel, ok } = footButtons(m, "Cancel", "Turn off", "btn btn-danger-solid");
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", async () => {
+    m.clearError();
+    setBusy(ok, true, "Turning off…");
+    try {
+      await api("/api/auth/2fa/disable", { method: "POST", body: { password: pw.input.value, code: code.input.value } });
+      close();
+      toast("Two-step verification is off.", "success");
+      refreshTwoFactor();
+    } catch (err) {
+      setBusy(ok, false);
+      m.error(err.message);
+    }
+  });
+}
+
+function newBackupCodesDialog() {
+  const m = twofaModal("New backup codes",
+    "Making new codes turns off your old ones. Confirm your password.");
+  const pw = inputField("Current password", { type: "password" });
+  m.body.append(pw.field);
+  const close = openModal(m.box);
+  const { cancel, ok } = footButtons(m, "Cancel", "Make new codes");
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", async () => {
+    m.clearError();
+    setBusy(ok, true, "Making codes…");
+    try {
+      const res = await api("/api/auth/2fa/backup-codes", { method: "POST", body: { password: pw.input.value } });
+      refreshTwoFactor();
+      showBackupCodes(m, res.backup_codes, close);
+    } catch (err) {
+      setBusy(ok, false);
+      m.error(err.message);
+    }
+  });
+}
+
+document.getElementById("twofa-on-btn").addEventListener("click", turnOnDialog);
+refreshTwoFactor();
+
 // ---------- Notifications on this browser ----------
 async function renderPush() {
   const box = document.getElementById("push-switch");

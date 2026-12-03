@@ -92,6 +92,21 @@
         <button type="submit" class="btn btn-primary btn-lg btn-block">Log in</button>
       </form>
 
+      <!-- Step 2 for accounts with two-step verification -->
+      <form id="twofa-form" class="hidden" novalidate>
+        <div class="twofa-icon" aria-hidden="true"><svg class="i"><use href="/icons.svg#lock"/></svg></div>
+        <div class="field">
+          <label for="twofa-code">Verification code</label>
+          <input id="twofa-code" name="code" class="input twofa-input" type="text" inputmode="numeric"
+                 autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="12"
+                 placeholder="123456" required>
+          <p class="hint" style="margin-top:8px">Open your authenticator app and enter the 6-digit code for DoMailit.
+            Lost your phone? Enter one of your backup codes instead.</p>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Verify and log in</button>
+        <p class="auth-switch"><a href="/login.html" id="twofa-back">Use a different account</a></p>
+      </form>
+
       <p class="auth-switch">New to DoMailit? <a href="/signup.html">Create an account</a></p>
     </main>
     <footer class="auth-legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/#contact">Help</a></footer>

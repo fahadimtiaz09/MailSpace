@@ -474,6 +474,16 @@ const Shell = (() => {
   buildHeader();
   buildSidebar();
   userReady.then(refreshCounts).catch(() => {});
+  // Logged in with a backup code (two-step verification): say how many are left
+  try {
+    const left = sessionStorage.getItem("dm_backup_left");
+    if (left !== null) {
+      sessionStorage.removeItem("dm_backup_left");
+      const n = Number(left);
+      userReady.then(() => toast(`You used a backup code. ${n} left` +
+        (n <= 3 ? " — make new ones in Settings → Security." : "."), n <= 3 ? "error" : "info")).catch(() => {});
+    }
+  } catch { /* storage blocked */ }
 
   return { userReady, refreshCounts, setActiveFolder, showBanner, closeSidebar, signOut, refreshUser: fillUser, get user() { return user; }, get accounts() { return accounts; } };
 })();

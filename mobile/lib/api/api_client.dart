@@ -52,6 +52,13 @@ class MessagePage {
   bool get hasMore => page < totalPages;
 }
 
+/// Thrown by [ApiClient.login] when the password was right but the account
+/// uses two-step verification: ask for the code, then call [ApiClient.loginTwoFactor].
+class TwoFactorRequired implements Exception {
+  @override
+  String toString() => 'Enter the code from your authenticator app.';
+}
+
 /// Thrown when the server says no (wrong password, username taken, ...).
 /// [message] is the server's own text, ready to show on screen.
 class ApiException implements Exception {
@@ -195,7 +202,17 @@ class ApiClient {
       'login': login.trim(),
       'password': password,
       if (add) 'add': true,
+      'supports_2fa': true,
     });
+    if (data is Map && data['two_factor_required'] == true) throw TwoFactorRequired();
+    return User.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  /// Step 2 of logging in with two-step verification: the 6-digit code from the
+  /// authenticator app, or one of the backup codes.
+  Future<User> loginTwoFactor(String code) async {
+    await _ensureCsrf();
+    final data = await _post('/auth/login/2fa', {'code': code.trim()});
     return User.fromJson(data['user'] as Map<String, dynamic>);
   }
 

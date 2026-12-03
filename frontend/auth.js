@@ -73,12 +73,70 @@ if (loginForm) {
     const button = loginForm.querySelector("button[type=submit]");
     setBusy(button, true, "Logging in…");
     try {
-      await api("/api/auth/login", { method: "POST", body: { login, password, add: addingAccount } });
+      const data = await api("/api/auth/login", {
+        method: "POST", body: { login, password, add: addingAccount, supports_2fa: true },
+      });
+      if (data && data.two_factor_required) {
+        setBusy(button, false);
+        showTwoFactorStep();
+        return;
+      }
       window.location.href = "/inbox";
     } catch (err) {
       setBusy(button, false);
       showMessage(err.message);
       loginForm.elements.password.select();
+    }
+  });
+}
+
+// ---------- Two-step verification (step 2 of logging in) ----------
+const twofaForm = document.getElementById("twofa-form");
+
+function showTwoFactorStep() {
+  const card = document.querySelector(".auth-card");
+  card.querySelector("h1").textContent = "Two-step verification";
+  card.querySelector("p.muted").textContent = "Your password was right. One more step to keep your account safe.";
+  loginForm.classList.add("hidden");
+  card.querySelectorAll(":scope > .auth-switch").forEach((p) => p.classList.add("hidden"));
+  twofaForm.classList.remove("hidden");
+  twofaForm.elements.code.focus();
+}
+
+if (twofaForm) {
+  if (addingAccount) document.getElementById("twofa-back").href = "/login.html?add=1";
+  twofaForm.elements.code.addEventListener("input", () => {
+    markInvalid(twofaForm.elements.code, false);
+    const digits = twofaForm.elements.code.value.replace(/\s/g, "");
+    // 6 digits typed (or pasted): send right away
+    if (/^\d{6}$/.test(digits)) twofaForm.requestSubmit();
+  });
+  twofaForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    hideMessage();
+    const code = twofaForm.elements.code.value.trim();
+    if (!code) {
+      markInvalid(twofaForm.elements.code, true);
+      showMessage("Enter the code from your authenticator app.");
+      return;
+    }
+    const button = twofaForm.querySelector("button[type=submit]");
+    if (button.disabled) return;
+    setBusy(button, true, "Checking…");
+    try {
+      const data = await api("/api/auth/login/2fa", { method: "POST", body: { code } });
+      if (data && typeof data.backup_codes_left === "number") {
+        sessionStorage.setItem("dm_backup_left", String(data.backup_codes_left));
+      }
+      window.location.href = "/inbox";
+    } catch (err) {
+      setBusy(button, false);
+      markInvalid(twofaForm.elements.code, true);
+      showMessage(err.message);
+      if (err.status === 401 && /too long|log in again/i.test(err.message)) {
+        setTimeout(() => (window.location.href = twofaForm.querySelector("#twofa-back").href), 1800);
+      }
+      twofaForm.elements.code.select();
     }
   });
 }

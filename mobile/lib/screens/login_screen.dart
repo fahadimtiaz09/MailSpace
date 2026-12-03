@@ -58,7 +58,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await ApiClient.instance.login(login, password, add: _adding);
+      try {
+        await ApiClient.instance.login(login, password, add: _adding);
+      } on TwoFactorRequired {
+        if (!mounted) return;
+        setState(() => _loading = false);
+        final ok = await _askTwoFactorCode();
+        if (ok != true) return; // cancelled
+      }
       if (_adding) await PushService.instance.beforeSwitch(); // notifications follow the new account
       if (!mounted) return;
       // Go to the inbox and remove Welcome/Login from the back stack,
@@ -69,6 +76,90 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Two-step verification: asks for the code from the authenticator app.
+  /// Returns true when the server accepted it (the login is complete).
+  Future<bool?> _askTwoFactorCode() {
+    final codeCtrl = TextEditingController();
+    String? error;
+    bool busy = false;
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) {
+          Future<void> verify() async {
+            if (busy) return;
+            final code = codeCtrl.text.trim();
+            if (code.isEmpty) {
+              setDialog(() => error = 'Enter the code from your authenticator app.');
+              return;
+            }
+            setDialog(() {
+              busy = true;
+              error = null;
+            });
+            try {
+              await ApiClient.instance.loginTwoFactor(code);
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } on ApiException catch (e) {
+              setDialog(() {
+                busy = false;
+                error = e.message;
+              });
+            }
+          }
+
+          return AlertDialog(
+            icon: Icon(Icons.lock_outline, color: AppColors.primary),
+            title: const Text('Two-step verification'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Open your authenticator app and enter the 6-digit code for DoMailit. '
+                  'Lost your phone? Enter a backup code.',
+                  style: TextStyle(fontSize: 14, color: AppColors.muted),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: codeCtrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.visiblePassword,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  textAlign: TextAlign.center,
+                  maxLength: 12,
+                  style: const TextStyle(fontSize: 22, letterSpacing: 6),
+                  decoration: const InputDecoration(hintText: '123456', counterText: ''),
+                  onChanged: (v) {
+                    if (RegExp(r'^\d{6}$').hasMatch(v.trim())) verify(); // 6 digits: send right away
+                  },
+                  onSubmitted: (_) => verify(),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(error!, style: TextStyle(color: AppColors.error, fontSize: 13)),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: busy ? null : verify,
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Verify'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override

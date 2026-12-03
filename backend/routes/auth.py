@@ -70,6 +70,7 @@ def public_user(user):
         "verified": verified_kind(user),       # badge: "premium", "team" or None
         "premium_until": to_iso(user.get("premium_until")) if user.get("role") != "admin" else None,
         "premium_trial": bool(user.get("premium_trial")) and is_premium(user) and user.get("role") != "admin",
+        "two_factor": bool(user.get("totp_enabled")),
     }
 
 
@@ -259,6 +260,13 @@ def login():
     blocked = account_limit_reached(data, user)
     if blocked:
         return blocked
+    if user.get("totp_enabled"):
+        # Two-step verification: the password was right, now the authenticator code (routes/twofa.py)
+        if data.get("supports_2fa") is not True:  # an old app version that can't ask for the code
+            return error("This account uses two-step verification. Please update the DoMailit app, "
+                         "or log in at domailit.com.", 403)
+        from routes.twofa import start_pending_login
+        return start_pending_login(user, adding_account(data, user))
     start_session(user, add=adding_account(data, user))
     return jsonify({"user": public_user(user)})
 
