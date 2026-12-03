@@ -68,7 +68,19 @@
    "url": "https://domailit.com/",
    "applicationCategory": "CommunicationApplication",
    "operatingSystem": "Web, Windows, Android",
-   "description": "Free email service with a @domailit.com address that works with Gmail and Outlook, voice and video calls from any email, forward and copy protection, screenshot alerts and temporary accounts. Premium adds your own domain.",
+   "description": "Free email service with a @domailit.com address that works with Gmail and Outlook, voice and video calls from any email, forward and copy protection, screenshot alerts and temporary accounts. Email content is encrypted at rest with AES-256-GCM and logins can use two-step verification. Premium adds custom domains, more storage and a verified badge, with the first month free for new accounts.",
+   "featureList": [
+    "Free @domailit.com email address that sends to and receives from Gmail, Outlook and other providers",
+    "Voice and video calls started from an email (between DoMailit users)",
+    "Sender controls: turn off forwarding, copied text pastes as stars",
+    "Screenshot alerts on the website; screenshots blocked in the Android app",
+    "Temporary accounts deleted after 15 or 30 days",
+    "Several accounts signed in at once",
+    "Email content and attachments encrypted at rest (AES-256-GCM)",
+    "Two-step verification with authenticator apps and backup codes",
+    "Custom domains with Premium (up to 3 domains, 10 addresses each)",
+    "Apps for Windows (Microsoft Store) and Android"
+   ],
    "publisher": {
     "@id": "https://domailit.com/#org"
    },
@@ -77,19 +89,22 @@
      "@type": "Offer",
      "name": "Free",
      "price": "0",
-     "priceCurrency": "USD"
+     "priceCurrency": "USD",
+     "description": "2 accounts signed in at once, 10 MB attachments, 1 GB storage"
     },
     {
      "@type": "Offer",
      "name": "Premium (1 month)",
      "price": "1.00",
-     "priceCurrency": "USD"
+     "priceCurrency": "USD",
+     "description": "Launch offer (regular price $15 per month). First month free for new regular accounts. Custom domains, 10 GB storage, 25 MB attachments, 5 accounts, verified badge"
     },
     {
      "@type": "Offer",
      "name": "Premium (1 year)",
      "price": "10.00",
-     "priceCurrency": "USD"
+     "priceCurrency": "USD",
+     "description": "Same as monthly Premium, for a whole year"
     }
    ]
   },
@@ -117,7 +132,23 @@
      "name": "Is DoMailit secure?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Email content and attachments are stored encrypted with AES-256-GCM, you can turn on two-step verification with an authenticator app, passwords are hashed, login cookies are protected and HTTPS-only, requests are guarded against cross-site forgery, repeated login attempts are rate-limited, attachments are checked and private to the conversation, and formatted emails open in a locked frame where scripts can't run. DoMailit doesn't offer end-to-end encryption."
+      "text": "Email content and attachments are stored encrypted with AES-256-GCM, you can turn on two-step verification with an authenticator app, passwords are hashed, login cookies are protected and HTTPS-only, requests are guarded against cross-site forgery, repeated login attempts are rate-limited, attachments are checked and private to the conversation, formatted emails open in a locked frame where scripts can't run, and the domailit.com domain is signed with DNSSEC. DoMailit doesn't offer end-to-end encryption."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Are my emails encrypted?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, while they're stored. Subjects, message text, attachments and attachment names are saved encrypted with AES-256-GCM, and the key is kept on our server, separate from the database. Search uses keyed hashes (HMAC-SHA-256) instead of your words, so no plain text is stored for it. Connections use HTTPS. This is encryption at rest, not end-to-end encryption: our server can decrypt your mail so it can deliver it, show it to you and search it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I turn on two-step verification?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. In Settings → Security, turn on two-step verification and scan the QR code with an authenticator app such as Google Authenticator or Microsoft Authenticator. After that, logging in needs your password and a 6-digit code from the app. You also get 10 backup codes, each working once, in case you lose your phone."
      }
     },
     {
@@ -181,7 +212,7 @@
      "name": "Is there a free account?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes, creating an account is free. Choose a regular account that doesn't expire, or a temporary account that's deleted with its messages after 15 or 30 days."
+      "text": "Yes, creating an account is free. Choose a regular account that doesn't expire, or a temporary account that's deleted with its messages after 15 or 30 days. New regular accounts also get Premium free for their first month, with no card needed."
      }
     },
     {
@@ -189,7 +220,7 @@
      "name": "What does Premium cost and how do I pay?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Premium is $1 for a month or $10 for a year. You pay in Settings → Plan with your Binance account (USDT). Nothing renews by itself: when your time ends you go back to Free, and your mail stays. Custom domains you already added keep working."
+      "text": "New accounts get Premium free for their first month, so you can use it first and pay later. After that, Premium is $1 for a month (launch offer, regular price $15) or $10 for a year. You pay in Settings → Plan with your Binance account (USDT). Nothing renews by itself: when your time ends you go back to Free, and your mail stays. Custom domains you already added keep working."
      }
     }
    ]
@@ -781,7 +812,15 @@
           </details>
           <details>
             <summary>Is DoMailit secure?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
-            <div class="faq-a"><p>Email content and attachments are stored encrypted with AES-256-GCM, you can turn on two-step verification with an authenticator app, passwords are hashed, login cookies are protected and HTTPS-only, requests are guarded against cross-site forgery, repeated login attempts are rate-limited, attachments are checked and private to the conversation, and formatted emails open in a locked frame where scripts can't run. DoMailit doesn't offer end-to-end encryption.</p></div>
+            <div class="faq-a"><p>Email content and attachments are stored encrypted with AES-256-GCM, you can turn on two-step verification with an authenticator app, passwords are hashed, login cookies are protected and HTTPS-only, requests are guarded against cross-site forgery, repeated login attempts are rate-limited, attachments are checked and private to the conversation, formatted emails open in a locked frame where scripts can't run, and the domailit.com domain is signed with DNSSEC. DoMailit doesn't offer end-to-end encryption.</p></div>
+          </details>
+          <details>
+            <summary>Are my emails encrypted?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
+            <div class="faq-a"><p>Yes, while they're stored. Subjects, message text, attachments and attachment names are saved encrypted with AES-256-GCM, and the key is kept on our server, separate from the database. Search uses keyed hashes (HMAC-SHA-256) instead of your words, so no plain text is stored for it. Connections use HTTPS. This is encryption at rest, not end-to-end encryption: our server can decrypt your mail so it can deliver it, show it to you and search it.</p></div>
+          </details>
+          <details>
+            <summary>Can I turn on two-step verification?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
+            <div class="faq-a"><p>Yes. In Settings → Security, turn on two-step verification and scan the QR code with an authenticator app such as Google Authenticator or Microsoft Authenticator. After that, logging in needs your password and a 6-digit code from the app. You also get 10 backup codes, each working once, in case you lose your phone.</p></div>
           </details>
           <details>
             <summary>Can I manage multiple domains?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
@@ -815,7 +854,7 @@
           </details>
           <details>
             <summary>Is there a free account?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>
-            <div class="faq-a"><p>Yes, creating an account is free. Choose a regular account that doesn't expire, or a temporary account that's deleted with its messages after 15 or 30 days.</p></div>
+            <div class="faq-a"><p>Yes, creating an account is free. Choose a regular account that doesn't expire, or a temporary account that's deleted with its messages after 15 or 30 days. New regular accounts also get Premium free for their first month, with no card needed.</p></div>
           </details>
           <details>
             <summary>What does Premium cost and how do I pay?<svg class="i" aria-hidden="true"><use href="/icons.svg#plus"/></svg></summary>

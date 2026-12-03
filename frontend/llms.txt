@@ -9,21 +9,26 @@
 - Privacy controls: the sender can turn off forwarding, copied text pastes as stars, screenshot alerts on the website and screenshots blocked in the Android app
 - Temporary accounts that are deleted with their mail after 15 or 30 days
 - Several accounts signed in at once
+- Two-step verification with authenticator apps (Google Authenticator, Microsoft Authenticator) and backup codes
 - Apps for Windows (Microsoft Store) and Android
 
 ## Plans
 
 - Free: $0, 2 accounts signed in at once, 10 MB per attachment, 1 GB storage
-- Premium: $1 per month or $10 per year, paid with Binance (USDT), nothing renews by itself. Adds up to 3 custom domains with 10 addresses each, 25 MB per attachment, 10 GB storage, up to 5 accounts at once and a verified badge
+- Premium: $1 per month (launch offer; regular price $15 per month) or $10 per year, paid with Binance (USDT), nothing renews by itself. Adds up to 3 custom domains with 10 addresses each, 25 MB per attachment, 10 GB storage, up to 5 accounts at once and a verified badge
+- Free trial: new regular accounts get Premium free for their first month, no card needed; afterwards the account goes back to Free unless the user pays
 
 ## Security
 
 - HTTPS only, rated A+ by Qualys SSL Labs, Mozilla Observatory and Security Headers; HSTS preloaded
 - Passwords stored as scrypt hashes; rate-limited login; CSRF protection
 - Email content and attachments encrypted at rest with AES-256-GCM (key kept outside the database); search uses an HMAC-SHA-256 blind index
+- The domailit.com domain is signed with DNSSEC
+- Android downloads list their SHA-256 fingerprint so users can check the file
+- Analytics on public pages load only after the visitor accepts cookies; never inside the inbox
 - Database hosted on MongoDB Atlas with encryption at rest
 - Optional two-step verification (TOTP authenticator apps, with backup codes)
-- DoMailit does not offer end-to-end encryption
+- DoMailit does not offer end-to-end encryption: the server can decrypt mail to deliver, show and search it
 
 ## Pages
 
