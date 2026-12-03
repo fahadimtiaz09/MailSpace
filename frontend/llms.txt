@@ -34,6 +34,7 @@
 
 - [Home](https://domailit.com/): features, pricing and FAQ
 - [DoMailit vs Gmail](https://domailit.com/domailit-vs-gmail.html): how the two compare
+- [Screenshots](https://domailit.com/screenshots.html): the inbox, calls, security settings and dark mode
 - [Create a free account](https://domailit.com/signup.html)
 - [Privacy policy](https://domailit.com/privacy.html)
 - [Terms of service](https://domailit.com/terms.html)

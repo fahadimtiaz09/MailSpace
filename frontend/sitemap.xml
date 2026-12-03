@@ -5,11 +5,6 @@
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <image:image><image:loc>https://domailit.com/screenshots/domailit-inbox-calls.webp</image:loc></image:image>
-    <image:image><image:loc>https://domailit.com/screenshots/domailit-mobile-inbox.webp</image:loc></image:image>
-    <image:image><image:loc>https://domailit.com/screenshots/domailit-incoming-video-call-mobile.webp</image:loc></image:image>
-    <image:image><image:loc>https://domailit.com/screenshots/domailit-two-step-verification.webp</image:loc></image:image>
-    <image:image><image:loc>https://domailit.com/screenshots/domailit-inbox-dark-mode.webp</image:loc></image:image>
   </url>
   <url>
     <loc>https://domailit.com/signup.html</loc>
@@ -40,5 +35,16 @@
     <lastmod>2026-12-03</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://domailit.com/screenshots.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <image:image><image:loc>https://domailit.com/screenshots/domailit-inbox-calls.webp</image:loc></image:image>
+    <image:image><image:loc>https://domailit.com/screenshots/domailit-mobile-inbox.webp</image:loc></image:image>
+    <image:image><image:loc>https://domailit.com/screenshots/domailit-incoming-video-call-mobile.webp</image:loc></image:image>
+    <image:image><image:loc>https://domailit.com/screenshots/domailit-two-step-verification.webp</image:loc></image:image>
+    <image:image><image:loc>https://domailit.com/screenshots/domailit-inbox-dark-mode.webp</image:loc></image:image>
   </url>
 </urlset>
