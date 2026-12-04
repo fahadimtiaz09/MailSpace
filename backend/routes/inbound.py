@@ -13,7 +13,7 @@ from config import Config
 from push import notify_new_mail
 from database import addresses, attachment_files, domains, mailboxes, messages, users
 from email_service import download_bytes, fetch_received_attachments, fetch_received_email
-from html_safety import clean_email_html
+from html_safety import clean_email_parts
 from safety import check_message
 from security import active_user_by_email, blocked_by, team_members, is_expired, now_utc
 
@@ -142,14 +142,15 @@ def receive(secret):
         return jsonify({"ok": True})  # not addressed to anyone here
 
     attachments, inline_map = store_inbound_attachments(email_id, raw_html)
-    body_html = clean_email_html(raw_html, inline_map) or None  # the email's design (safe)
+    body_html, body_css = clean_email_parts(raw_html, inline_map)  # the email's design (safe)
+    body_html, body_css = body_html or None, (body_css or None) if body_html else None
 
     now = now_utc()
     flag_words = check_message(subject, body)
     message_id = messages.insert_one({
         "sender_id": None, "sender_email": from_email, "sender_name": from_name,
         "to_emails": to_list, "recipient_ids": list(recipients.keys()),
-        "subject": subject, "body": body, "body_html": body_html,
+        "subject": subject, "body": body, "body_html": body_html, "body_css": body_css,
         "attachments": attachments,
         "is_draft": False, "created_at": now,
         "inbound": True, "flagged": bool(flag_words), "flag_words": flag_words,

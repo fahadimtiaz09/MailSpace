@@ -264,6 +264,7 @@ def get_message(entry_id):
     item = list_item(entry)
     item["body"] = message["body"]
     item["body_html"] = message.get("body_html")  # email design (already cleaned), or None
+    item["body_css"] = message.get("body_css")    # its cleaned <style> rules (website only), or None
     # Forwarding: the person who wrote the email decides (compose switch)
     item["allow_forward"] = message.get("allow_forward", True)
     sender = (message.get("sender_email") or entry.get("from_email") or "").lower()

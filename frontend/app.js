@@ -479,13 +479,29 @@ window.addEventListener("popstate", () => {
 // a new tab, and a Content-Security-Policy decides which images may load.
 // Pictures from other websites can tell the sender you opened the email, so
 // they stay hidden until the user clicks "Show images" (like Gmail).
-function hasRemoteImages(html) {
-  return /<img[^>]+src="https?:/i.test(html);
+function hasRemoteImages(html, css) {
+  return /<img[^>]+src="https?:|background="https?:|url\(\s*(&quot;|["'])?https?:/i.test(html) ||
+    /url\(\s*["']?https?:/i.test(css || "");
 }
 
-function htmlBody(html) {
+// Senders whose pictures you chose to always show ("Always show from …"), on this browser
+const IMG_OK_KEY = "dm_images_ok";
+function imagesAlwaysOk(sender) {
+  try { return JSON.parse(localStorage.getItem(IMG_OK_KEY) || "[]").includes(String(sender).toLowerCase()); }
+  catch { return false; }
+}
+function rememberImagesOk(sender) {
+  try {
+    const list = JSON.parse(localStorage.getItem(IMG_OK_KEY) || "[]").filter((s) => s !== sender);
+    list.unshift(String(sender).toLowerCase());
+    localStorage.setItem(IMG_OK_KEY, JSON.stringify(list.slice(0, 500)));
+  } catch { /* storage blocked: only this time */ }
+}
+
+function htmlBody(html, css = "", sender = "") {
   const wrap = el("div", "read-body read-html");
-  const remote = hasRemoteImages(html);
+  css = (css || "").replace(/</g, " ");  // already cleaned on the server; can never close <style>
+  const remote = hasRemoteImages(html, css);
 
   const frame = document.createElement("iframe");
   frame.className = "mail-html";
@@ -496,7 +512,7 @@ function htmlBody(html) {
   // Simple emails (a normal Gmail/Outlook message: just text, no colours of its own)
   // follow DoMailit's light/dark theme with no white box. Designed emails
   // (newsletters, templates) keep their own colours on a white card, like Gmail.
-  const simple = !/(bgcolor|background|color\s*[:=])/i.test(html);
+  const simple = !css && !/(bgcolor|background|color\s*[:=])/i.test(html);
   if (simple) wrap.classList.add("read-html-simple");
 
   const fit = () => {
@@ -523,6 +539,7 @@ function htmlBody(html) {
   const show = (allowRemote) => {
     remoteShown = allowRemote;
     const imgSrc = allowRemote ? "data: https: http:" : "data:";
+    const fontSrc = allowRemote ? "data: https:" : "data:";
     const page = getComputedStyle(document.body);
     const theme = simple
       ? "html,body{margin:0;padding:0;background:transparent;color:" + page.color + "}" +
@@ -534,24 +551,35 @@ function htmlBody(html) {
     frame.srcdoc =
       '<!doctype html><html><head><meta charset="utf-8">' +
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src ' + imgSrc +
-      '; style-src \'unsafe-inline\'; font-src data:">' +
+      '; style-src \'unsafe-inline\'; font-src ' + fontSrc + '">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<base target="_blank">' +
       "<style>" + theme + "img{max-width:100%;height:auto}table{max-width:100%}</style>" +
+      (css ? "<style>" + css + "</style>" : "") +  // the email's own design rules
       "</head><body>" + html + "</body></html>";
   };
 
-  if (remote) {
+  const trusted = remote && sender && imagesAlwaysOk(sender);
+  if (remote && !trusted) {
     const bar = el("div", "images-bar");
-    bar.append(el("span", null, "Images are hidden to protect your privacy."));
-    const btn = el("button", "btn btn-ghost btn-sm", "Show images");
+    const note = el("span", "images-bar-note");
+    note.append(icon("image", "i-sm"), el("span", null, "Pictures in this email are hidden to protect your privacy."));
+    const actions = el("div", "images-bar-actions");
+    const btn = el("button", "btn btn-sm btn-primary", "Show images");
     btn.type = "button";
     btn.addEventListener("click", () => { show(true); bar.remove(); });
-    bar.append(btn);
+    actions.append(btn);
+    if (sender) {
+      const always = el("button", "btn btn-ghost btn-sm", "Always show from " + sender);
+      always.type = "button";
+      always.addEventListener("click", () => { rememberImagesOk(sender); show(true); bar.remove(); });
+      actions.append(always);
+    }
+    bar.append(note, actions);
     wrap.append(bar);
   }
   wrap.append(frame);
-  show(false);
+  show(Boolean(trusted));
   // Light/dark switched while reading → redraw a simple email in the new colours
   if (simple) {
     const watch = new MutationObserver(() => {
@@ -584,7 +612,7 @@ function renderReader(m) {
 
   // Email design (Gmail templates: logos, header, footer) is shown in a locked
   // frame; otherwise the plain text is shown.
-  const body = m.body_html ? htmlBody(m.body_html) : el("div", "read-body", m.body || "");
+  const body = m.body_html ? htmlBody(m.body_html, m.body_css, m.from) : el("div", "read-body", m.body || "");
 
   article.replaceChildren(subject, tags, from, body);
 

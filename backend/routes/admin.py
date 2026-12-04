@@ -192,6 +192,7 @@ def view_message(message_id):
         "subject": m.get("subject", ""),
         "body": m.get("body", ""),
         "body_html": m.get("body_html"),
+        "body_css": m.get("body_css"),
         "created_at": to_iso(m["created_at"]),
         "attachments": [
             {"id": a["id"], "filename": a["filename"], "size": a["size"]}

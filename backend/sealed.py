@@ -14,7 +14,7 @@ to the real collection. Attachment files are wrapped in SealedFiles.
 import crypto
 
 # Which fields are private, per collection
-MESSAGE_FIELDS = ("subject", "body", "body_html", "flag_words")
+MESSAGE_FIELDS = ("subject", "body", "body_html", "body_css", "flag_words")
 MAILBOX_FIELDS = ("subject", "snippet")
 REPORT_FIELDS = ("subject", "note")
 
