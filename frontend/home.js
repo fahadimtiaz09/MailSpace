@@ -70,14 +70,14 @@
   }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
   document.querySelectorAll(".reveal").forEach((n) => revealObserver.observe(n));
 
-  // Steps: draw the connecting line once
+  // Steps: draw the connecting line and light up 1 → 2 → 3 every time the
+  // section comes into view (reset once it has fully left the screen)
   const steps = document.querySelector(".steps");
-  new IntersectionObserver((entries, obs) => {
-    if (entries[0].isIntersecting) {
-      steps.classList.add("in-view");
-      obs.disconnect();
-    }
-  }, { threshold: 0.4 }).observe(steps);
+  new IntersectionObserver((entries) => {
+    const entry = entries[0];
+    if (entry.intersectionRatio >= 0.4) steps.classList.add("in-view");
+    else if (!entry.isIntersecting) steps.classList.remove("in-view");
+  }, { threshold: [0, 0.4] }).observe(steps);
 
   // ---------- Hero: a new message arrives ----------
   const newRow = document.getElementById("hero-new");

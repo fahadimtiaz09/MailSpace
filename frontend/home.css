@@ -432,6 +432,7 @@
   transition: background-position 1.4s var(--ease-out) .3s;
 }
 .steps.in-view::before { background-position: 0 0; }
+.steps:not(.in-view)::before, .steps:not(.in-view) .step-num { transition: none; } /* reset off-screen, instantly */
 .step { position: relative; text-align: center; padding: 0 12px; }
 .step-num {
   position: relative; z-index: 1;
