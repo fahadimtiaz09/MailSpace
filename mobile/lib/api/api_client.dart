@@ -344,6 +344,16 @@ class ApiClient {
     await _patch('/messages/$id', {'action': action});
   }
 
+  /// A scheduled email: [action] is 'send_now', 'cancel_schedule' or 'reschedule' (with [sendAt]).
+  /// Returns the server's message for a snackbar.
+  Future<String> scheduledAction(String id, String action, {DateTime? sendAt}) async {
+    final data = await _patch('/messages/$id', {
+      'action': action,
+      if (sendAt != null) 'send_at': sendAt.toUtc().toIso8601String(),
+    });
+    return (data is Map && data['message'] is String) ? data['message'] as String : 'Done';
+  }
+
   /// Downloads an attachment into the phone's temporary folder and returns
   /// the file path (then the screen opens it with the phone's own viewer).
   /// The login cookie goes with the request, so only people in the
@@ -368,6 +378,7 @@ class ApiClient {
     String? draftId,
     bool allowForward = true, // "Allow forwarding" switch in compose
     String? forwardOf,        // id of the email being forwarded (server checks the owner allowed it)
+    DateTime? sendAt,         // Schedule send: when it goes out (null = now)
   }) async {
     final form = FormData.fromMap({
       'from': from,
@@ -377,6 +388,7 @@ class ApiClient {
       if (draftId != null) 'draft_id': draftId,
       'allow_forward': allowForward ? '1' : '0',
       if (forwardOf != null) 'forward_of': forwardOf,
+      if (sendAt != null) 'send_at': sendAt.toUtc().toIso8601String(),
     });
     for (final f in files) {
       form.files.add(MapEntry('attachments', await MultipartFile.fromFile(f.path, filename: f.name)));

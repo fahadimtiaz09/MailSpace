@@ -449,6 +449,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openForm(const _ChangePasswordPage()),
             ),
+            // Turning it on needs a QR code, so it's done on the website (Settings → Security)
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: const Text('Two-step verification'),
+              subtitle: Text(u.twoFactor
+                  ? 'On: logging in needs a code from your authenticator app'
+                  : 'Off: turn it on at domailit.com → Settings → Security'),
+              trailing: Text(u.twoFactor ? 'On' : 'Set up',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: u.twoFactor ? AppColors.success : null)),
+              onTap: () => openLegalPage(context, 'settings.html#security'),
+            ),
             ListTile(
               leading: const Icon(Icons.mail_lock_outlined),
               title: const Text('Recovery email'),

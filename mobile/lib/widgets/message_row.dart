@@ -78,8 +78,16 @@ class MessageRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(shortTime(m.createdAt),
-                            style: TextStyle(fontSize: 12, fontWeight: weight, color: AppColors.muted)),
+                        if (m.folder == 'scheduled' && m.scheduledAt != null)
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.schedule, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 3),
+                            Text(shortTime(m.scheduledAt),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                          ])
+                        else
+                          Text(shortTime(m.createdAt),
+                              style: TextStyle(fontSize: 12, fontWeight: weight, color: AppColors.muted)),
                       ],
                     ),
                     const SizedBox(height: 2),

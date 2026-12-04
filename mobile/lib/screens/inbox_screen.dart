@@ -23,7 +23,7 @@ import '../widgets/brand.dart';
 import '../widgets/message_row.dart';
 import 'search_screen.dart';
 
-/// The six folders, in the same order as the website sidebar.
+/// The folders, in the same order as the website sidebar.
 class Folder {
   final String id;
   final String name;
@@ -36,6 +36,7 @@ const folders = [
   Folder('inbox', 'Inbox', Icons.inbox_outlined, 'Your inbox is empty'),
   Folder('starred', 'Starred', Icons.star_border, 'No starred messages'),
   Folder('sent', 'Sent', Icons.send_outlined, 'Nothing sent yet'),
+  Folder('scheduled', 'Scheduled', Icons.schedule_send_outlined, 'Nothing scheduled'),
   Folder('drafts', 'Drafts', Icons.drafts_outlined, 'No drafts'),
   Folder('spam', 'Spam', Icons.report_gmailerrorred_outlined, 'No spam — nice!'),
   Folder('trash', 'Trash', Icons.delete_outline, 'Trash is empty'),
@@ -333,7 +334,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 final m = _messages[i];
                 final row = MessageRow(
                   message: m,
-                  showRecipient: _folder.id == 'sent' || _folder.id == 'drafts',
+                  showRecipient: _folder.id == 'sent' || _folder.id == 'drafts' || _folder.id == 'scheduled',
                   onTap: () => _open(m),
                   onStar: () => _toggleStar(i),
                 );
@@ -418,7 +419,7 @@ class _FoldersDrawer extends StatelessWidget {
               ),
             ),
 
-            // ② six folders with counts
+            // ② folders with counts
             for (final f in folders)
               _DrawerItem(
                 icon: f.icon,

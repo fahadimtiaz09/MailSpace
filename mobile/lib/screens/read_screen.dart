@@ -37,6 +37,7 @@ import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/message_row.dart';
 import '../widgets/verified_seal.dart';
+import '../widgets/schedule_picker.dart';
 
 class ReadScreen extends StatefulWidget {
   const ReadScreen({super.key});
@@ -174,6 +175,64 @@ class _ReadScreenState extends State<ReadScreen> {
     }
   }
 
+  /// Scheduled email: 'send_now', 'cancel_schedule' or 'reschedule'.
+  Future<void> _scheduled(String action) async {
+    final m = _message!;
+    DateTime? when;
+    if (action == 'reschedule') {
+      when = await pickDateTime(context, initial: m.scheduledAt);
+      if (when == null) return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final note = await _api.scheduledAction(m.id, action, sendAt: when);
+      if (!mounted) return;
+      final text = action == 'reschedule'
+          ? 'Scheduled for ${scheduleLabel(when!)}'
+          : action == 'send_now'
+              ? 'Message sent'
+              : note;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _scheduledCard(Message m) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primarySofter,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.schedule_send_outlined, size: 20, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('This email will be sent ${scheduleLabel(m.scheduledAt!)}.',
+                  style: TextStyle(fontSize: 14, color: AppColors.ink)),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton(onPressed: _busy ? null : () => _scheduled('send_now'), child: const Text('Send now')),
+            OutlinedButton(onPressed: _busy ? null : () => _scheduled('reschedule'), child: const Text('Change time')),
+            TextButton(onPressed: _busy ? null : () => _scheduled('cancel_schedule'), child: const Text('Cancel send')),
+          ]),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmDeleteForever() async {
     final yes = await showDialog<bool>(
       context: context,
@@ -236,8 +295,8 @@ class _ReadScreenState extends State<ReadScreen> {
           : m == null
               ? Center(child: CircularProgressIndicator(color: AppColors.primary))
               : _content(m),
-      // ⑤ Reply · Reply all · Forward
-      bottomNavigationBar: m == null
+      // ⑤ Reply · Reply all · Forward (not for an email that hasn't been sent yet)
+      bottomNavigationBar: m == null || m.folder == 'scheduled'
           ? null
           : SafeArea(
               child: Container(
@@ -494,6 +553,7 @@ class _ReadScreenState extends State<ReadScreen> {
           child: _details ? _detailsBox(m) : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: 20),
+        if (m.folder == 'scheduled' && m.scheduledAt != null) _scheduledCard(m),
 
         // ③ body — the email's design (Gmail templates) or plain text
         if ((m.bodyHtml ?? '').isNotEmpty)

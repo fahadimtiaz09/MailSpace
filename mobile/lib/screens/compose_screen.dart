@@ -24,6 +24,7 @@ import '../models/message.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/message_row.dart';
+import '../widgets/schedule_picker.dart';
 
 class ComposeScreen extends StatefulWidget {
   const ComposeScreen({super.key});
@@ -229,7 +230,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   // ---------------- send / draft / close ----------------
 
-  Future<void> _send() async {
+  /// Schedule send: pick a time, then send with it.
+  Future<void> _schedule() async {
+    FocusScope.of(context).unfocus();
+    final when = await showSchedulePicker(context);
+    if (when != null && mounted) _send(sendAt: when);
+  }
+
+  Future<void> _send({DateTime? sendAt}) async {
     FocusScope.of(context).unfocus();
     if (_toCtrl.text.trim().isEmpty) {
       setState(() => _error = 'Add at least one recipient.');
@@ -253,8 +261,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
         draftId: _draftId,
         allowForward: _allowForward,
         forwardOf: _forwardOf,
+        sendAt: sendAt,
       );
-      if (mounted) Navigator.pop(context, message); // e.g. "Message sent"
+      if (mounted) {
+        Navigator.pop(context, sendAt != null ? 'Scheduled for ${scheduleLabel(sendAt)}' : message); // e.g. "Message sent"
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -333,10 +344,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
               icon: const Icon(Icons.attach_file),
               onPressed: busy ? null : _pickFiles,
             ),
+            IconButton(
+              tooltip: 'Schedule send',
+              icon: const Icon(Icons.schedule_send_outlined),
+              onPressed: busy ? null : _schedule,
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: FilledButton(
-                onPressed: busy ? null : _send,
+                onPressed: busy ? null : () => _send(),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(84, 40),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

@@ -19,7 +19,7 @@ class Attachment {
 
 class Message {
   final String id;
-  final String folder;          // inbox, sent, drafts, starred, spam, trash
+  final String folder;          // inbox, sent, drafts, scheduled, starred, spam, trash
   final String from;
   final String? fromName;        // "Emma Clarke" (null = only the address is known)
   final String? fromVerified;    // 'premium' / 'team' = verified badge next to the sender
@@ -27,6 +27,7 @@ class Message {
   final String subject;
   final String snippet;         // short preview for the list
   final DateTime? createdAt;
+  final DateTime? scheduledAt;  // Scheduled folder: when it will be sent
   final bool isRead;
   final bool isStarred;
   final bool hasAttachments;
@@ -49,6 +50,7 @@ class Message {
     required this.subject,
     required this.snippet,
     this.createdAt,
+    this.scheduledAt,
     required this.isRead,
     required this.isStarred,
     required this.hasAttachments,
@@ -72,6 +74,7 @@ class Message {
         subject: subject,
         snippet: snippet,
         createdAt: createdAt,
+        scheduledAt: scheduledAt,
         isRead: isRead ?? this.isRead,
         isStarred: isStarred ?? this.isStarred,
         hasAttachments: hasAttachments,
@@ -95,6 +98,7 @@ class Message {
       subject: json['subject'] as String? ?? '',
       snippet: json['snippet'] as String? ?? '',
       createdAt: json['created_at'] is String ? DateTime.tryParse(json['created_at'])?.toLocal() : null,
+      scheduledAt: json['scheduled_at'] is String ? DateTime.tryParse(json['scheduled_at'])?.toLocal() : null,
       isRead: json['is_read'] as bool? ?? true,
       isStarred: json['is_starred'] as bool? ?? false,
       hasAttachments: json['has_attachments'] as bool? ?? false,

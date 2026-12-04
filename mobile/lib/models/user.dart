@@ -17,6 +17,7 @@ class User {
   final String plan;             // 'free' or 'premium'
   final DateTime? premiumUntil;  // when Premium ends (null for Free / admins)
   final String? verified;        // 'premium' / 'team' = verified badge, null = none
+  final bool twoFactor;          // two-step verification (authenticator app) is on
 
   User({
     required this.id,
@@ -34,6 +35,7 @@ class User {
     this.plan = 'free',
     this.premiumUntil,
     this.verified,
+    this.twoFactor = false,
   });
 
   bool get isTemporary => accountType != 'regular';
@@ -75,6 +77,7 @@ class User {
       plan: json['plan'] as String? ?? 'free',
       premiumUntil: _date(json['premium_until']),
       verified: json['verified'] as String?,
+      twoFactor: json['two_factor'] as bool? ?? false,
     );
   }
 }
