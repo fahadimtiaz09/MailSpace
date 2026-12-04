@@ -187,9 +187,18 @@
       <ul id="file-list" class="file-list"></ul>
 
       <div class="compose-foot">
-        <button type="submit" id="send-btn" class="btn btn-primary send-btn">
-          <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#send"/></svg><span>Send</span>
-        </button>
+        <div class="send-group">
+          <button type="submit" id="send-btn" class="btn btn-primary send-btn">
+            <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#send"/></svg><span>Send</span>
+          </button>
+          <div class="menu-wrap">
+            <button type="button" id="schedule-btn" class="btn btn-primary send-more" data-menu-button
+                    aria-haspopup="menu" aria-expanded="false" aria-label="Schedule send" data-tip="Schedule send">
+              <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#chevron-down"/></svg>
+            </button>
+            <div class="menu menu-up" id="schedule-menu" role="menu"></div>
+          </div>
+        </div>
         <label class="icon-btn attach-btn" data-tip="Attach files" tabindex="0" role="button" aria-label="Attach files">
           <svg class="i" aria-hidden="true"><use href="/icons.svg#paperclip"/></svg>
           <input type="file" id="attachments" multiple accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.txt">

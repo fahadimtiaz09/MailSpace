@@ -8,6 +8,7 @@ const FOLDERS = {
   inbox:   { title: "Inbox",   icon: "inbox",  emptyTitle: "You're all caught up",   emptyText: "New messages sent to your address will show up here.", action: "compose" },
   sent:    { title: "Sent",    icon: "send",   emptyTitle: "Nothing sent yet",       emptyText: "Messages you send will be kept here.", action: "compose" },
   drafts:  { title: "Drafts",  icon: "draft",  emptyTitle: "No drafts",              emptyText: "Use “Save draft” in the compose window to finish a message later." },
+  scheduled: { title: "Scheduled", icon: "clock", emptyTitle: "Nothing scheduled",  emptyText: "Write an email and use the arrow next to Send to pick when it goes out.", action: "compose" },
   starred: { title: "Starred", icon: "star",   emptyTitle: "No starred messages",    emptyText: "Star important messages to find them here quickly." },
   spam:    { title: "Spam",    icon: "spam",   emptyTitle: "No spam",                emptyText: "Messages you report as spam are moved here." },
   trash:   { title: "Trash",   icon: "trash",  emptyTitle: "Trash is empty",         emptyText: "Deleted messages stay here until you delete them forever." },
@@ -161,7 +162,7 @@ function renderListError(message) {
 }
 
 function isOutgoing(m) {
-  return m.folder === "sent" || m.folder === "drafts";
+  return m.folder === "sent" || m.folder === "drafts" || m.folder === "scheduled";
 }
 
 function renderRow(m) {
@@ -182,9 +183,14 @@ function renderRow(m) {
   if (!outgoing) { from.title = m.from; from.append(verifiedBadge(m.from_verified)); }
   const flags = el("span", "msg-flags");
   if (m.folder === "drafts") flags.append(el("span", "badge badge-warning no-dot", "Draft"));
+  if (m.folder === "scheduled") flags.append(el("span", "badge badge-primary no-dot", "Scheduled"));
   if (m.has_attachments) flags.append(icon("paperclip"));
   if (m.is_starred) flags.append(icon("star-fill", "is-starred"));
-  top.append(from, flags, el("span", "msg-date", formatDate(m.created_at)));
+  const when = m.folder === "scheduled" && m.scheduled_at
+    ? el("span", "msg-date msg-date-scheduled", formatDate(m.scheduled_at))
+    : el("span", "msg-date", formatDate(m.created_at));
+  if (m.folder === "scheduled" && m.scheduled_at) when.title = "Sends " + formatFullDate(m.scheduled_at);
+  top.append(from, flags, when);
 
   const lines = el("div", "msg-lines");
   lines.append(
@@ -614,7 +620,9 @@ function renderReader(m) {
   // frame; otherwise the plain text is shown.
   const body = m.body_html ? htmlBody(m.body_html, m.body_css, m.from) : el("div", "read-body", m.body || "");
 
-  article.replaceChildren(subject, tags, from, body);
+  article.replaceChildren(subject, tags, from);
+  if (m.folder === "scheduled" && m.scheduled_at) article.append(scheduledBar(m));
+  article.append(body);
 
   if (m.attachments && m.attachments.length) {
     const box = el("div", "attachments");
@@ -639,7 +647,7 @@ function renderReader(m) {
     article.append(box);
   }
 
-  if (m.folder !== "trash") {
+  if (m.folder !== "trash" && m.folder !== "scheduled") {
     const bar = el("div", "reply-bar");
     const reply = el("button", "btn");
     reply.type = "button";
@@ -1109,6 +1117,8 @@ document.querySelector(".attach-btn").addEventListener("keydown", (event) => {
 composeForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   hideComposeMessage();
+  const sendAt = state.sendAt;  // set by "Schedule send" (only for this one submit)
+  state.sendAt = null;
 
   const recipients = parseRecipients(composeForm.elements.to.value);
   if (recipients.length === 0) {
@@ -1146,15 +1156,16 @@ composeForm.addEventListener("submit", async (event) => {
   formData.append("allow_forward", $("compose-allow-forward").checked ? "1" : "0");
   if (state.forwardOf) formData.append("forward_of", state.forwardOf);
   state.files.forEach((file) => formData.append("attachments", file));
+  if (sendAt) formData.append("send_at", sendAt.toISOString());
 
   const sendButton = $("send-btn");
-  setBusy(sendButton, true, "Sending…");
+  setBusy(sendButton, true, sendAt ? "Scheduling…" : "Sending…");
   try {
     const result = await api("/api/messages/send", { method: "POST", body: formData });
     setBusy(sendButton, false);
     hideCompose();
-    toast((result && result.message) || "Message sent", "success");
-    if (["sent", "drafts"].includes(state.folder) || state.query) loadMessages({ quiet: true });
+    toast(sendAt ? "Scheduled for " + whenLabel(sendAt) : (result && result.message) || "Message sent", "success");
+    if (["sent", "drafts", "scheduled"].includes(state.folder) || state.query) loadMessages({ quiet: true });
     else Shell.refreshCounts();
   } catch (err) {
     setBusy(sendButton, false);
@@ -1634,3 +1645,129 @@ document.addEventListener("push-open", (event) => {
   handle.addEventListener("dblclick", () => apply(DEFAULT, true));
   window.addEventListener("resize", () => apply(width, false));
 })();
+
+
+// ---------- Scheduled emails ----------
+// Compose: the arrow next to Send offers a few times, or any date and time.
+const scheduleMenu = $("schedule-menu");
+
+function at(date, hours, minutes = 0) {
+  const d = new Date(date);
+  d.setHours(hours, minutes, 0, 0);
+  return d;
+}
+
+function scheduleChoices() {
+  const now = new Date();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  const monday = new Date(now); monday.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));
+  const list = [];
+  if (now.getHours() < 17) list.push(["Later today", at(now, 18)]);
+  list.push(["Tomorrow morning", at(tomorrow, 8)], ["Tomorrow afternoon", at(tomorrow, 13)]);
+  if (monday.toDateString() !== tomorrow.toDateString()) list.push(["Monday morning", at(monday, 8)]);
+  return list;
+}
+
+function whenLabel(date) {
+  return date.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+function fillScheduleMenu() {
+  scheduleMenu.replaceChildren(el("div", "menu-head", ""));
+  scheduleMenu.firstChild.append(el("strong", null, "Schedule send"), el("span", null, "Pick when this email goes out."));
+  scheduleChoices().forEach(([label, date]) => {
+    const item = el("button", "menu-item");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.append(icon("clock", "i-sm"), el("span", "grow", label), el("small", "menu-when", whenLabel(date)));
+    item.addEventListener("click", () => scheduleAndSend(date));
+    scheduleMenu.append(item);
+  });
+  scheduleMenu.append(el("div", "menu-sep"));
+  const pick = el("button", "menu-item");
+  pick.type = "button";
+  pick.setAttribute("role", "menuitem");
+  pick.append(icon("pencil", "i-sm"), el("span", null, "Pick date & time…"));
+  pick.addEventListener("click", () => pickTime("Schedule send", "Schedule", scheduleAndSend));
+  scheduleMenu.append(pick);
+}
+$("schedule-btn").addEventListener("click", fillScheduleMenu);
+
+function closeScheduleMenu() {
+  scheduleMenu.classList.remove("open");
+  $("schedule-btn").setAttribute("aria-expanded", "false");
+}
+
+function scheduleAndSend(date) {
+  closeScheduleMenu();
+  state.sendAt = date;
+  composeForm.requestSubmit();
+}
+
+// A small window with a date & time box ("Pick date & time", "Change time")
+function pickTime(title, okText, onPick, current) {
+  const box = el("div", "modal");
+  const head = el("div", "modal-head");
+  const headText = el("div");
+  headText.append(el("h2", null, title), el("p", null, "The email is sent at this time, in your time zone."));
+  head.append(headText);
+  const body = el("div", "modal-body");
+  const msg = el("div", "alert alert-error hidden");
+  msg.setAttribute("role", "alert");
+  const field = el("div", "field");
+  const label = el("label", null, "Date and time");
+  const input = el("input", "input");
+  input.type = "datetime-local";
+  input.id = label.htmlFor = "schedule-at";
+  const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const soon = new Date(Date.now() + 5 * 60000);
+  input.min = local(new Date(Date.now() + 60000));
+  input.max = local(new Date(Date.now() + 365 * 86400000));
+  input.value = local(current ? new Date(current) : at(new Date(Date.now() + 86400000), 8)) || local(soon);
+  field.append(label, input);
+  body.append(msg, field);
+  const foot = el("div", "modal-foot");
+  const cancel = el("button", "btn", "Cancel");
+  const ok = el("button", "btn btn-primary", okText);
+  cancel.type = ok.type = "button";
+  foot.append(cancel, ok);
+  box.append(head, body, foot);
+  const close = openModal(box);
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", async () => {
+    const date = new Date(input.value);
+    if (!input.value || isNaN(date)) { msg.textContent = "Pick a date and time."; msg.classList.remove("hidden"); return; }
+    if (date.getTime() < Date.now() + 50000) { msg.textContent = "Pick a time at least a minute from now."; msg.classList.remove("hidden"); return; }
+    close();
+    await onPick(date);
+  });
+}
+
+// Reading a scheduled email: when it goes out, and what you can do
+function scheduledBar(m) {
+  const bar = el("div", "scheduled-bar");
+  const text = el("div", "scheduled-bar-text");
+  text.append(icon("clock"), el("span", null, "This email will be sent " + formatFullDate(m.scheduled_at) + "."));
+  const actions = el("div", "scheduled-bar-actions");
+  const act = async (action, extra, done) => {
+    try {
+      const res = await api("/api/messages/" + m.id, { method: "PATCH", body: { action, ...extra } });
+      toast(done || (res && res.message) || "Done", "success");
+      closeReader();
+      loadMessages({ quiet: true });
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+  const now = el("button", "btn btn-sm btn-primary", "Send now");
+  const change = el("button", "btn btn-sm", "Change time");
+  const stop = el("button", "btn btn-sm btn-ghost", "Cancel send");
+  [now, change, stop].forEach((b) => (b.type = "button"));
+  now.addEventListener("click", () => act("send_now", {}, "Message sent"));
+  change.addEventListener("click", () => pickTime("Change send time", "Save", (date) =>
+    act("reschedule", { send_at: date.toISOString() }, "Scheduled for " + whenLabel(date)), m.scheduled_at));
+  stop.addEventListener("click", () => act("cancel_schedule", {}, "Schedule cancelled. The email is in Drafts."));
+  actions.append(now, change, stop);
+  bar.append(text, actions);
+  return bar;
+}

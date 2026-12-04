@@ -67,6 +67,9 @@ def init_indexes():
 
     messages.create_index("sender_id")
     messages.create_index("attachments.id")
+    # Scheduled emails waiting to be sent (scheduled_send.py looks for the ones that are due)
+    messages.create_index([("status", ASCENDING), ("scheduled_at", ASCENDING)],
+                          partialFilterExpression={"status": "scheduled"})
 
     # A user can add a domain only once; a domain can be VERIFIED by only one account
     domains.create_index([("owner_id", ASCENDING), ("name", ASCENDING)], unique=True)

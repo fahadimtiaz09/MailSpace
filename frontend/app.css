@@ -1047,3 +1047,26 @@
 .bulk-bar strong { margin-right: auto; }
 .bulk-names { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .bulk-name { padding: 3px 9px; border-radius: 999px; background: var(--bg-2, rgba(0, 0, 0, .05)); border: 1px solid var(--border); font-size: .84rem; }
+
+/* ---------- Scheduled emails ---------- */
+.send-group { display: inline-flex; align-items: stretch; }
+.send-group .send-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.send-group .send-more { padding: 0 10px; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, .28); }
+.send-group .menu-wrap { display: flex; }
+.menu.menu-up { top: auto; bottom: calc(100% + 8px); left: auto; right: auto; transform-origin: bottom left; min-width: 330px; }
+.menu.menu-up .menu-item span { white-space: nowrap; }
+.compose-foot .send-group .menu.menu-up { left: -96px; max-width: calc(100vw - 32px); }
+.menu-item .grow { flex: 1; }
+.menu-item .menu-when { color: var(--text-3); font-size: .78rem; white-space: nowrap; }
+.badge-primary { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.msg-date-scheduled { color: var(--primary); font-weight: 600; }
+.scheduled-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+  margin: 0 0 18px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--primary-softer, var(--surface-2));
+}
+.scheduled-bar-text { display: inline-flex; align-items: center; gap: 10px; font-size: .92rem; color: var(--text); }
+.scheduled-bar-text .i { color: var(--primary); flex: none; }
+.scheduled-bar-actions { display: flex; gap: 6px; flex-wrap: wrap; }

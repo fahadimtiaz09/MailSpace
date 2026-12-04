@@ -27,6 +27,7 @@ const Shell = (() => {
     { key: "inbox", label: "Inbox", icon: "inbox", count: true },
     { key: "starred", label: "Starred", icon: "star" },
     { key: "sent", label: "Sent", icon: "send" },
+    { key: "scheduled", label: "Scheduled", icon: "clock", count: true },
     { key: "drafts", label: "Drafts", icon: "draft", count: true },
     { key: "spam", label: "Spam", icon: "spam", count: true },
     { key: "trash", label: "Trash", icon: "trash" },
@@ -368,7 +369,7 @@ const Shell = (() => {
   async function refreshCounts() {
     try {
       const counts = await api("/api/messages/counts");
-      ["inbox", "drafts", "spam"].forEach((name) => {
+      ["inbox", "drafts", "scheduled", "spam"].forEach((name) => {
         const node = document.getElementById("count-" + name);
         const n = counts[name] || 0;
         if (!node) return;

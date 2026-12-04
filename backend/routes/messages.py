@@ -2,6 +2,7 @@
 import io
 import re
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from gridfs.errors import NoFile
 
@@ -17,11 +18,12 @@ from push import notify, notify_new_mail
 from email_service import ExternalSendError, external_sending_ready, send_external
 from safety import check_message
 from plans import is_premium, max_file_bytes, storage_limit_bytes, storage_used, verified_emails, verified_kind
-from security import active_user_by_email, blocked_by, official_addresses, official_sender_name, team_members, is_expired, login_required, now_utc, parse_object_id, to_iso
+from security import active_user_by_email, blocked_by, official_addresses, official_sender_name, team_members, is_expired, login_required, now_utc, parse_object_id, to_iso, usable
 
 messages_bp = Blueprint("messages", __name__, url_prefix="/api")
 
-FOLDERS = {"inbox", "sent", "drafts", "starred", "spam", "trash", "all"}
+FOLDERS = {"inbox", "sent", "drafts", "scheduled", "starred", "spam", "trash", "all"}
+MAX_SCHEDULE_DAYS = 365
 PAGE_SIZE = 20
 MAX_RECIPIENTS = 20
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -88,6 +90,7 @@ def list_item(entry):
         "is_starred": entry["is_starred"],
         "has_attachments": entry["has_attachments"],
         "from_name": entry.get("from_name"),   # "Emma Clarke" (None = only the address is known)
+        "scheduled_at": to_iso(entry.get("scheduled_at")),  # Scheduled folder: when it will be sent
     }
 
 
@@ -245,6 +248,7 @@ def counts():
     return jsonify({
         "inbox": mailboxes.count_documents({"user_id": uid, "folder": "inbox", "is_read": False}),
         "drafts": mailboxes.count_documents({"user_id": uid, "folder": "drafts"}),
+        "scheduled": mailboxes.count_documents({"user_id": uid, "folder": "scheduled"}),
         "spam": mailboxes.count_documents({"user_id": uid, "folder": "spam", "is_read": False}),
     })
 
@@ -291,8 +295,16 @@ def update_message(entry_id):
     if entry is None:
         return error("Message not found.", 404)
 
-    action = str((request.get_json(silent=True) or {}).get("action", ""))
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action", ""))
     folder = entry["folder"]
+
+    if action in ("cancel_schedule", "send_now", "reschedule"):
+        return scheduled_action(entry, action, data)
+    if action == "trash" and folder == "scheduled":
+        if not cancel_scheduled(entry):
+            return error("This email is being sent right now.", 409)
+        folder = "drafts"  # restoring it from Trash brings it back as a draft, not scheduled
 
     if action == "star":
         change = {"is_starred": True}
@@ -430,6 +442,11 @@ def send_message():
     if invalid:
         return error(f'"{invalid[0]}" is not a valid email address.')
 
+    # Schedule send: deliver later (scheduled_send.py runs every minute)
+    send_at, problem = parse_send_at(request.form.get("send_at"))
+    if problem:
+        return error(problem)
+
     # "Allow forwarding" switch in compose (on unless the sender turned it off)
     allow_forward = request.form.get("allow_forward", "1") not in ("0", "false", "off")
 
@@ -472,12 +489,17 @@ def send_message():
                 else " Delete some emails to make room.")
         return error(f"Your storage is full ({gb} GB).{more}", 403)
 
+    if external and sum(a["size"] for a in attachments) > Config.MAX_EXTERNAL_ATTACHMENTS:
+        delete_files(attachments)
+        return error("Attachments to outside addresses can be at most 25 MB in total.")
+
+    if send_at:
+        return schedule_message(me, from_email, sender_name, to_emails, subject, body, attachments,
+                                allow_forward, send_at)
+
     # 1) Outside addresses first. If the provider refuses, nothing is saved.
     external_id = None
     if external:
-        if sum(a["size"] for a in attachments) > Config.MAX_EXTERNAL_ATTACHMENTS:
-            delete_files(attachments)
-            return error("Attachments to outside addresses can be at most 25 MB in total.")
         try:
             files_for_provider = [
                 (a["filename"], attachment_files.get(a["file_id"]).read()) for a in attachments
@@ -536,6 +558,178 @@ def send_message():
     if external:
         return jsonify({"message": "Message sent. The email provider accepted it for delivery."}), 201
     return jsonify({"message": "Message sent"}), 201
+
+# ---------- Scheduled emails ----------
+def parse_send_at(value):
+    """(time in UTC, None), (None, None) when not scheduled, or (None, "error")."""
+    if not value:
+        return None, None
+    try:
+        when = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None, "Pick a valid date and time to send it."
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    now = now_utc()
+    if when < now + timedelta(seconds=50):
+        return None, "Pick a time at least a minute from now."
+    if when > now + timedelta(days=MAX_SCHEDULE_DAYS):
+        return None, "You can schedule an email up to a year ahead."
+    return when.astimezone(timezone.utc), None
+
+
+def schedule_message(me, from_email, sender_name, to_emails, subject, body, attachments, allow_forward, send_at):
+    """Keep the email in the sender's Scheduled folder; nobody receives it yet."""
+    now = now_utc()
+    try:
+        flagged_words = check_message(subject, body)
+        message_id = messages.insert_one({
+            "sender_id": me["_id"], "sender_email": from_email, "sender_name": sender_name,
+            "to_emails": to_emails, "recipient_ids": [],
+            "subject": subject, "body": body, "attachments": attachments,
+            "is_draft": False, "created_at": now,
+            "allow_forward": allow_forward,
+            "flagged": bool(flagged_words), "flag_words": flagged_words,
+            "status": "scheduled", "scheduled_at": send_at,
+        }).inserted_id
+        mailboxes.insert_one({
+            "user_id": me["_id"], "message_id": message_id, "folder": "scheduled",
+            "is_read": True, "is_starred": False,
+            "from_email": from_email, "from_name": sender_name, "to_emails": to_emails,
+            "subject": subject, "snippet": make_snippet(body),
+            "search_text": make_search_text(from_email, to_emails, subject, body),
+            "has_attachments": bool(attachments), "created_at": now, "scheduled_at": send_at,
+        })
+    except Exception:
+        delete_files(attachments)
+        raise
+
+    draft_id = request.form.get("draft_id")
+    if draft_id:
+        draft = find_entry(draft_id)
+        if draft and draft["folder"] == "drafts":
+            delete_entry(draft)
+    return jsonify({"message": "Scheduled", "scheduled_at": to_iso(send_at)}), 201
+
+
+def cancel_scheduled(entry):
+    """Stop a scheduled email: it becomes a draft. False if it's being sent right now."""
+    stopped = messages.update_one({"_id": entry["message_id"], "status": "scheduled"},
+                                  {"$set": {"status": "cancelled", "is_draft": True}})
+    if not stopped.modified_count:
+        return False
+    mailboxes.update_one({"_id": entry["_id"]}, {"$set": {"folder": "drafts"}, "$unset": {"scheduled_at": ""}})
+    return True
+
+
+def scheduled_action(entry, action, data):
+    if entry["folder"] != "scheduled":
+        return error("This email isn't scheduled.")
+    if action == "cancel_schedule":
+        if not cancel_scheduled(entry):
+            return error("This email is being sent right now.", 409)
+        return jsonify({"ok": True, "message": "Schedule cancelled. The email is in Drafts."})
+    if action == "reschedule":
+        send_at, problem = parse_send_at(data.get("send_at"))
+        if problem or not send_at:
+            return error(problem or "Pick a date and time.")
+        changed = messages.update_one({"_id": entry["message_id"], "status": "scheduled"},
+                                      {"$set": {"scheduled_at": send_at}})
+        if not changed.matched_count:
+            return error("This email is being sent right now.", 409)
+        mailboxes.update_one({"_id": entry["_id"]}, {"$set": {"scheduled_at": send_at}})
+        return jsonify({"ok": True, "scheduled_at": to_iso(send_at)})
+    # send_now
+    ok, message = deliver_scheduled(entry["message_id"])
+    if not ok:
+        return error(message, 409)
+    return jsonify({"ok": True, "message": message})
+
+
+def deliver_scheduled(message_id):
+    """Send one scheduled email now (scheduled_send.py, or "Send now").
+    Returns (True, message) or (False, reason). If it can't be sent, it goes
+    back to the sender's Drafts and they get an email saying why."""
+    m = messages.find_one_and_update({"_id": message_id, "status": "scheduled"},
+                                     {"$set": {"status": "sending"}})
+    if m is None:
+        return False, "This email isn't waiting to be sent."
+    entry = mailboxes.find_one({"message_id": message_id, "user_id": m["sender_id"], "folder": "scheduled"})
+    if entry is None:  # deleted or moved meanwhile
+        messages.update_one({"_id": message_id}, {"$set": {"status": "cancelled", "is_draft": True}})
+        return False, "This email was cancelled."
+    sender = users.find_one({"_id": m["sender_id"]})
+
+    def fail(reason):
+        messages.update_one({"_id": message_id}, {"$set": {"status": "failed", "is_draft": True, "fail_reason": reason}})
+        mailboxes.update_one({"_id": entry["_id"]}, {"$set": {"folder": "drafts"}, "$unset": {"scheduled_at": ""}})
+        if usable(sender):
+            try:
+                from system_mail import deliver
+                deliver([sender], f"alerts@{Config.MAIL_DOMAIN}", "DoMailit Alerts",
+                        f"Not sent: {m.get('subject') or '(no subject)'}"[:200],
+                        "\n".join(["Your scheduled email couldn't be sent.", "",
+                                   f"Email:   {m.get('subject') or '(no subject)'}",
+                                   f"To:      {', '.join(m.get('to_emails') or [])}",
+                                   f"Reason:  {reason}", "",
+                                   "It's waiting in your Drafts, so you can fix it and send it again."]),
+                        via="scheduled")
+            except Exception:
+                pass
+        return False, reason
+
+    if not usable(sender):
+        return fail("The account that scheduled it can no longer send email.")
+    from_email = m["sender_email"]
+    if from_email not in allowed_from_addresses(sender):
+        return fail(f"You can no longer send from {from_email}.")
+    to_emails = m.get("to_emails") or []
+    found, external, problem = resolve_recipients(to_emails)
+    if problem:
+        return fail(problem)
+    if external and (not external_sending_ready() or not from_email.endswith("@" + Config.MAIL_DOMAIN)):
+        return fail("Outside addresses can't be emailed from this address.")
+    recipients = list({u["_id"]: u for u in found.values()}.values())
+    attachments = m.get("attachments") or []
+    subject, body = m.get("subject") or "", m.get("body") or ""
+    sender_name = m.get("sender_name")
+
+    external_id = None
+    if external:
+        try:
+            files = [(a["filename"], attachment_files.get(a["file_id"]).read()) for a in attachments]
+            external_id = send_external(from_email, sender_name or sender["username"], external, subject, body, files)
+        except ExternalSendError as exc:
+            return fail(f"Could not send to {', '.join(external)}: {exc}")
+
+    now = now_utc()
+    messages.update_one({"_id": message_id}, {
+        "$set": {"status": "sent", "created_at": now, "recipient_ids": [u["_id"] for u in recipients],
+                 "external_recipients": external, "external_status": "accepted" if external else None,
+                 "external_id": external_id},
+        "$unset": {"scheduled_at": ""}})
+    mailboxes.update_one({"_id": entry["_id"]}, {"$set": {"folder": "sent", "created_at": now},
+                                                 "$unset": {"scheduled_at": ""}})
+    shared = {
+        "message_id": message_id, "from_email": from_email, "to_emails": to_emails, "from_name": sender_name,
+        "subject": subject, "snippet": make_snippet(body),
+        "search_text": make_search_text(from_email, to_emails, subject, body),
+        "has_attachments": bool(attachments), "is_starred": False, "created_at": now,
+    }
+    entries = []
+    for recipient in recipients:
+        folder = "spam" if blocked_by(recipient, from_email, sender["email"]) else "inbox"
+        entries.append({**shared, "user_id": recipient["_id"], "folder": folder, "is_read": False})
+    if entries:
+        inserted = mailboxes.insert_many(entries).inserted_ids
+        for e, entry_id in zip(entries, inserted):
+            if e["user_id"] != sender["_id"] and e["folder"] == "inbox":
+                try:
+                    notify_new_mail(e["user_id"], entry_id, from_email, sender.get("display_name"), subject)
+                except Exception:
+                    pass
+    return True, "Message sent"
+
 
 # ---------- Screenshot alert ----------
 SCREENSHOT_HOW = {

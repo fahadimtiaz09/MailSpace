@@ -7,10 +7,12 @@ git -C "$APP_DIR" config --global --add safe.directory "$APP_DIR" || true
 git -C "$APP_DIR" pull --ff-only
 "$APP_DIR/venv/bin/pip" install -r "$APP_DIR/backend/requirements.txt"
 chown -R domailit:domailit "$APP_DIR"
-# Daily job: emails about the free Premium month ending (backend/trial_reminders.py)
+# Jobs: daily emails about the free Premium month ending (trial_reminders.py),
+# and every minute: send scheduled emails whose time has come (scheduled_send.py)
 cat > /etc/cron.d/domailit <<'CRON'
 # DoMailit daily jobs (written by deploy/update.sh)
 17 9 * * * root cd /opt/domailit/backend && /opt/domailit/venv/bin/python trial_reminders.py >> /var/log/domailit-jobs.log 2>&1
+* * * * * root cd /opt/domailit/backend && /opt/domailit/venv/bin/python scheduled_send.py >> /var/log/domailit-jobs.log 2>&1
 CRON
 chmod 644 /etc/cron.d/domailit
 systemctl restart domailit

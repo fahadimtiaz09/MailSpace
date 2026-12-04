@@ -9,6 +9,7 @@
 - Privacy controls: the sender can turn off forwarding, copied text pastes as stars, screenshot alerts on the website and screenshots blocked in the Android app
 - Temporary accounts that are deleted with their mail after 15 or 30 days
 - Several accounts signed in at once
+- Schedule send: pick when an email goes out; change the time, send now or cancel from the Scheduled folder
 - Two-step verification with authenticator apps (Google Authenticator, Microsoft Authenticator) and backup codes
 - Apps for Windows (Microsoft Store) and Android
 
