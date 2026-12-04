@@ -60,6 +60,14 @@
   }, { rootMargin: "-45% 0px -50% 0px" });
   sections.forEach((s) => sectionObserver.observe(s));
 
+  // ---------- Background animations only run while you can see them ----------
+  if ("IntersectionObserver" in window) {
+    const sleeper = new IntersectionObserver((entries) => {
+      entries.forEach((e) => e.target.classList.toggle("anim-paused", !e.isIntersecting));
+    }, { rootMargin: "120px 0px" });
+    document.querySelectorAll(".sec-bg, .hero-bg").forEach((n) => sleeper.observe(n));
+  }
+
   // ---------- Scroll reveals ----------
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {

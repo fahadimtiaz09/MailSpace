@@ -42,8 +42,8 @@
 .nav { position: fixed; inset: 0 0 auto 0; z-index: 100; transition: background-color 250ms ease, box-shadow 250ms ease; }
 .nav.scrolled {
   background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 1px 0 var(--border);
 }
 .nav-inner { display: flex; align-items: center; gap: 24px; width: min(1200px, 100% - 48px); height: 76px; margin: 0 auto; }
@@ -99,7 +99,9 @@
   background: linear-gradient(180deg, #E8EFFF 0%, #F1F5FF 50%, var(--bg) 100%);
 }
 :root[data-theme="dark"] .hero-bg { background: linear-gradient(180deg, #0E1A33 0%, #0C1529 55%, var(--bg) 100%); }
-.glow { position: absolute; border-radius: 50%; filter: blur(70px); pointer-events: none; }
+/* No filter: blur() here — the radial gradients are already soft, and a 70px blur on big moving
+   circles made scrolling and theme changes slow on ordinary laptops and phones. */
+.glow { position: absolute; border-radius: 50%; pointer-events: none; }
 .glow-a { width: 680px; height: 680px; right: -160px; top: -180px; background: radial-gradient(circle, #C7D9FF 0%, transparent 65%); animation: drift-a 22s ease-in-out infinite alternate; }
 .glow-b { width: 560px; height: 560px; left: -220px; top: 180px; background: radial-gradient(circle, #DDD9FF 0%, transparent 65%); animation: drift-b 26s ease-in-out infinite alternate; }
 .glow-c { width: 420px; height: 420px; left: 40%; top: 360px; background: radial-gradient(circle, #D6E6FF 0%, transparent 65%); animation: drift-a 30s ease-in-out infinite alternate-reverse; opacity: .8; }
@@ -367,7 +369,7 @@
 
 .globe-wrap { position: relative; display: grid; place-items: center; }
 .globe { position: relative; width: 210px; height: 210px; animation: float 8s ease-in-out infinite; }
-.globe::before { content: ""; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(57, 120, 238, .25), transparent 70%); filter: blur(10px); }
+.globe::before { content: ""; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(57, 120, 238, .25), transparent 70%); }
 .globe-svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 24px 30px rgba(36, 89, 214, .3)); }
 :root[data-theme="dark"] .globe-svg { filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .5)) brightness(.92); }
 .globe-lines ellipse, .globe-lines line { fill: none; stroke: #fff; stroke-opacity: .75; stroke-width: 1.2; }
@@ -977,3 +979,6 @@ html { scroll-padding-top: 88px; }
   background: rgba(250, 204, 21, .14); border: 1px solid rgba(250, 204, 21, .35); color: #FDE68A; font-size: .9rem; }
 .price-trial b { color: #fff; }
 .price-trial .i { color: #FACC15; flex: none; }
+
+/* Background animations (glows, waves, particles) sleep while their section is off screen (home.js) */
+.anim-paused, .anim-paused * { animation-play-state: paused !important; }

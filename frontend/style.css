@@ -122,14 +122,11 @@
   --control-h: 40px;
 }
 
-/* Colour transitions only while the theme is switching, so pages never animate on load */
-.theme-switching,
-.theme-switching *,
-.theme-switching *::before,
-.theme-switching *::after {
-  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease,
-              fill 300ms ease, stroke 300ms ease, box-shadow 300ms ease !important;
-}
+/* Theme switch: the browser cross-fades one picture of the page (View Transitions, theme.js)
+   instead of animating the colours of thousands of elements one by one — much faster. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: ease; }
+/* Older browsers: switch instantly, and stop other transitions from firing during the swap */
+.theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 
 /* ---------- 2. Base ---------- */
 *,
@@ -787,7 +784,7 @@ code, kbd { font-family: var(--font-mono); font-size: .9em; }
 /* Auth side panel: stays in view while the form scrolls, with a moving preview */
 .auth-side { position: sticky; top: 0; height: 100dvh; }
 .auth-side::before { content: ""; position: absolute; width: 520px; height: 520px; right: -160px; top: 18%;
-  border-radius: 50%; background: radial-gradient(circle, rgba(96, 165, 250, .28), transparent 65%); filter: blur(10px);
+  border-radius: 50%; background: radial-gradient(circle, rgba(96, 165, 250, .28), transparent 65%);
   animation: as-glow 9s ease-in-out infinite; pointer-events: none; }
 @keyframes as-glow { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .8; } 50% { transform: translate(-30px, 24px) scale(1.08); opacity: 1; } }
 

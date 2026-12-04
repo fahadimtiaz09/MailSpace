@@ -23,12 +23,24 @@
     return pref;
   }
 
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
   function apply(pref, animate) {
+    if (animate && document.startViewTransition && !reduceMotion.matches && root.dataset.theme !== resolve(pref)) {
+      // One quick cross-fade of the whole page (fast: the browser blends two pictures)
+      document.startViewTransition(() => swap(pref, true));
+      return;
+    }
+    swap(pref, animate);
+  }
+
+  function swap(pref, animate) {
     const theme = resolve(pref);
     if (animate) {
+      // no per-element colour animations while the colours change (keeps the switch instant)
       root.classList.add("theme-switching");
       clearTimeout(apply.timer);
-      apply.timer = setTimeout(() => root.classList.remove("theme-switching"), 350);
+      apply.timer = setTimeout(() => root.classList.remove("theme-switching"), 60);
     }
     root.dataset.theme = theme;
     root.dataset.themePref = pref;
