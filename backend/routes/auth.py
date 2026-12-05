@@ -195,9 +195,11 @@ def signup():
         "terms_accepted_at": created,          # when they tapped "I agree"
         "terms_version": TERMS_VERSION,        # which version of the Terms they agreed to
     }
-    # New regular accounts try Premium free for a month ("use first, pay later").
+    # New regular accounts choose: Free, or Premium free for a month ("use first, pay later").
     # Nothing is charged: when the trial ends the account simply goes back to Free.
-    if account_type == "regular":
+    # (Older apps don't send "plan" → they get the free month, like before.)
+    plan_choice = str(data.get("plan") or "premium").strip().lower()
+    if account_type == "regular" and plan_choice != "free":
         user["premium_until"] = created + timedelta(days=TRIAL_DAYS)
         user["premium_trial"] = True
 

@@ -222,6 +222,7 @@ class ApiClient {
     required String username,
     required String password,
     String accountType = 'regular',
+    String plan = 'premium',
     String? recoveryEmail,
     String? securityQuestion,
     String? securityAnswer,
@@ -232,6 +233,7 @@ class ApiClient {
       'username': username.trim().toLowerCase(),
       'password': password,
       'account_type': accountType,
+      'plan': plan,
       'accept_terms': true, // only called after "I agree" on the Privacy and Terms page
       if (add) 'add': true,
       if (recoveryEmail != null && recoveryEmail.isNotEmpty) 'recovery_email': recoveryEmail,

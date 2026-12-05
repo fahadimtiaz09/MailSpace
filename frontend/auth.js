@@ -202,6 +202,20 @@ if (signupForm) {
     markInvalid(passwordInput, false);
   });
 
+  // Plan: Free or Premium (1 month free). Only for Regular accounts; the pricing
+  // buttons on the home page open this page with ?plan=free or ?plan=premium.
+  const planBox = document.getElementById("plan-choice");
+  if (planBox) {
+    const wanted = new URLSearchParams(location.search).get("plan");
+    if (wanted === "free" || wanted === "premium") {
+      const radio = signupForm.querySelector(`input[name=plan][value=${wanted}]`);
+      if (radio) radio.checked = true;
+    }
+    const syncPlan = () => { planBox.hidden = signupForm.elements.account_type.value !== "regular"; };
+    signupForm.querySelectorAll("input[name=account_type]").forEach((r) => r.addEventListener("change", syncPlan));
+    syncPlan();
+  }
+
   signupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     hideMessage();
@@ -210,6 +224,7 @@ if (signupForm) {
     const password = passwordInput.value;
     const confirmInput = signupForm.elements.confirm_password;
     const accountType = signupForm.elements.account_type.value;
+    const plan = accountType === "regular" ? (signupForm.elements.plan?.value || "premium") : "free";
 
     // Quick checks in the browser (the backend checks again — never trust only the browser)
     if (!/^[a-z0-9._]{3,20}$/.test(username) || username.includes("..") || username.startsWith(".") || username.endsWith(".")) {
@@ -247,7 +262,7 @@ if (signupForm) {
       await api("/api/auth/signup", {
         method: "POST",
           body: {
-          username, password, account_type: accountType, accept_terms: true, add: addingAccount,
+          username, password, account_type: accountType, plan, accept_terms: true, add: addingAccount,
           recovery_email: (signupForm.elements.recovery_email?.value || "").trim(),
           security_question: (signupForm.elements.security_question?.value || "").trim(),
           security_answer: (signupForm.elements.security_answer?.value || "").trim(),

@@ -35,6 +35,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _answerCtrl = TextEditingController();
 
   String _accountType = 'regular'; // 'regular' | 'temp15' | 'temp30'
+  String _plan = 'premium'; // 'free' | 'premium' (1 month free) — Regular accounts only
   bool _hidePassword = true;
   bool _hideConfirm = true;
 
@@ -161,6 +162,7 @@ class _SignupScreenState extends State<SignupScreen> {
         username: username,
         password: password,
         accountType: _accountType,
+        plan: _accountType == 'regular' ? _plan : 'free',
         recoveryEmail: _recoveryEmailCtrl.text.trim(),
         securityQuestion: _questionCtrl.text.trim(),
         securityAnswer: _answerCtrl.text.trim(),
@@ -321,6 +323,27 @@ class _SignupScreenState extends State<SignupScreen> {
               selected: _accountType,
               onTap: (v) => setState(() => _accountType = v),
             ),
+
+            // Plan (Regular accounts only): Free, or Premium free for a month
+            if (_accountType == 'regular') ...[
+              const SizedBox(height: 8),
+              const _Label('Plan'),
+              _AccountTypeOption(
+                title: 'Free — \$0 forever',
+                subtitle: '1 GB storage, 10 MB attachments, 2 accounts signed in at once.',
+                value: 'free',
+                selected: _plan,
+                onTap: (v) => setState(() => _plan = v),
+              ),
+              _AccountTypeOption(
+                title: 'Premium — 1 month free',
+                subtitle: 'Your own domain, 10 GB storage, 25 MB attachments, 5 accounts and the '
+                    'verified badge. Nothing is charged: after the month you\'re on Free unless you choose to pay.',
+                value: 'premium',
+                selected: _plan,
+                onTap: (v) => setState(() => _plan = v),
+              ),
+            ],
             const SizedBox(height: 10),
 
             // ④ Account recovery (tap to open / close)

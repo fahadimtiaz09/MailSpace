@@ -329,6 +329,7 @@ code, kbd { font-family: var(--font-mono); font-size: .9em; }
 
 /* ---------- 5. Forms ---------- */
 .field { display: grid; gap: 6px; margin-bottom: 16px; }
+.field[hidden] { display: none; }
 .field > label, .label {
   font-size: .86rem;
   font-weight: 600;
