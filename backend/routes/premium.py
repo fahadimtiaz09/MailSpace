@@ -95,7 +95,7 @@ def from_support(user_id, subject, body):
     """An email from support@ (verified) into this user's DoMailit inbox."""
     user = users.find_one({"_id": user_id}, {"email": 1})
     if user:
-        deliver([user], contact_address(), "DoMailit", subject, body, via="premium")
+        deliver([user], contact_address(), "DoMailit", subject, body, via="premium", design="Premium")
 
 
 # ---------- Binance Pay API ----------

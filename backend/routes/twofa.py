@@ -39,7 +39,7 @@ def security_email(user, subject, lines):
         from system_mail import deliver
         deliver([user], f"security@{Config.MAIL_DOMAIN}", "DoMailit Security", subject,
                 "\n".join(lines + ["", "If this wasn't you, change your password right away and write to "
-                                   f"support@{Config.MAIL_DOMAIN}."]), via="security")
+                                   f"support@{Config.MAIL_DOMAIN}."]), via="security", design="Security")
     except Exception:
         pass  # an email that fails never blocks the change itself
 

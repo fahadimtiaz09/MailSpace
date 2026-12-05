@@ -85,7 +85,7 @@ def run(dry_run=False, now=None):
             claimed = users.update_one({"_id": user["_id"], "trial_reminder_sent": {"$ne": True}},
                                        {"$set": {"trial_reminder_sent": True}})
             if claimed.modified_count:
-                deliver([user], contact_address(), "DoMailit", *ending_soon_email(user), via="trial")
+                deliver([user], contact_address(), "DoMailit", *ending_soon_email(user), via="trial", design="Premium")
         sent["soon"] += 1
 
     ended = users.find({**base, "trial_end_sent": {"$ne": True},
@@ -96,7 +96,7 @@ def run(dry_run=False, now=None):
             claimed = users.update_one({"_id": user["_id"], "trial_end_sent": {"$ne": True}},
                                        {"$set": {"trial_end_sent": True, "trial_reminder_sent": True}})
             if claimed.modified_count:
-                deliver([user], contact_address(), "DoMailit", *ended_email(user), via="trial")
+                deliver([user], contact_address(), "DoMailit", *ended_email(user), via="trial", design="Your plan")
         sent["ended"] += 1
     return sent
 

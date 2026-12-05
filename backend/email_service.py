@@ -63,7 +63,7 @@ def external_sending_ready():
     return bool(Config.RESEND_API_KEY)
 
 
-def send_external(from_email, from_name, to_emails, subject, body, attachments=None):
+def send_external(from_email, from_name, to_emails, subject, body, attachments=None, html=None):
     """Hand the email to Resend and return Resend's id for it.
     attachments = list of (filename, bytes). Raises ExternalSendError if it fails."""
     payload = {
@@ -72,6 +72,8 @@ def send_external(from_email, from_name, to_emails, subject, body, attachments=N
         "subject": subject or "(no subject)",
         "text": body or " ",
     }
+    if html:
+        payload["html"] = html  # designed version (DoMailit's own emails); "text" stays for plain-text apps
     if attachments:
         payload["attachments"] = [
             {"filename": name, "content": base64.b64encode(data).decode("ascii")}

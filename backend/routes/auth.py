@@ -222,6 +222,8 @@ def signup():
         return error("That username is already taken.", 409)
 
     user["_id"] = result.inserted_id
+    from welcome_mail import send as send_welcome
+    send_welcome(user)  # only NEW accounts get "Welcome to DoMailit" (never blocks sign-up)
     start_session(user, add=adding_account(data, user))
     return jsonify({"user": public_user(user)}), 201
 
@@ -434,8 +436,19 @@ def forgot_send_code():
         "It expires in 15 minutes. If you didn't ask for this, you can ignore this email."
     )
     try:
+        from mail_design import BLUE, box, page, para, title
+        design = page([
+            title("Your password reset code"),
+            para(f"Hi {user['username']}, use this code to reset your DoMailit password:"),
+            box(f'<div style="font-family:Consolas,Menlo,monospace;font-size:32px;font-weight:700;'
+                f'letter-spacing:.3em;color:{BLUE};text-align:center">{code}</div>'),
+            para("It expires in 15 minutes. If you didn't ask for this, you can ignore this email — "
+                 "your password stays the same."),
+            para("The DoMailit team", muted=True),
+        ], label="Security", to_email=user["email"], external=True,
+           preheader="Your DoMailit reset code (expires in 15 minutes)")
         send_external(f"security@{Config.MAIL_DOMAIN}", "DoMailit Security",
-                      [user["recovery_email"]], "Your DoMailit reset code", body)
+                      [user["recovery_email"]], "Your DoMailit reset code", body, html=design)
     except ExternalSendError as exc:
         return error(f"Could not send the code: {exc}", 502)
 

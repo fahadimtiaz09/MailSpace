@@ -673,7 +673,7 @@ def deliver_scheduled(message_id):
                                    f"To:      {', '.join(m.get('to_emails') or [])}",
                                    f"Reason:  {reason}", "",
                                    "It's waiting in your Drafts, so you can fix it and send it again."]),
-                        via="scheduled")
+                        via="scheduled", design="Alert")
             except Exception:
                 pass
         return False, reason
