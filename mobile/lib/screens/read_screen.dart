@@ -954,8 +954,126 @@ class MailHtmlBody extends StatefulWidget {
 class _MailHtmlBodyState extends State<MailHtmlBody> {
   bool _showRemote = false;
 
-  /// No colours or backgrounds of its own → show it in the app's colours.
-  bool get _simple => !RegExp(r'(bgcolor|background|color\s*[:=])', caseSensitive: false).hasMatch(widget.html);
+  bool _original = false; // "Original colors" chosen for this email (dark mode)
+
+  /// Does the email paint its own backgrounds (newsletter / template), or is it just text?
+  bool get _simple => !_hasOwnBackground(widget.html);
+
+  static final _plainBg = RegExp(r'^(#fff(fff)?|white|transparent|none|inherit|initial)$', caseSensitive: false);
+  static final _bgAttr = RegExp(r"""bgcolor\s*=\s*["']?([^"'\s>]+)""", caseSensitive: false);
+  static final _bgCss = RegExp(r"""background(?:-color)?\s*:\s*([^;"'}]+)""", caseSensitive: false);
+
+  static bool _hasOwnBackground(String html) {
+    final values = <String>[
+      for (final m in _bgAttr.allMatches(html)) m.group(1)!,
+      for (final m in _bgCss.allMatches(html)) m.group(1)!.trim(),
+    ];
+    return values.any((v) {
+      final clean = v.replaceAll(RegExp(r'\s*!important', caseSensitive: false), '').trim();
+      return !_plainBg.hasMatch(clean) || RegExp(r'url\(|gradient', caseSensitive: false).hasMatch(v);
+    });
+  }
+
+  // ---------- dark mode for emails ----------
+  // Same idea as the website: the design stays exactly as it is, only light
+  // backgrounds become dark and dark text becomes light. Strong colours stay.
+
+  static Color? _parseColor(String? raw) {
+    final v = (raw ?? '').trim().toLowerCase().replaceAll('!important', '').trim();
+    if (v.isEmpty) return null;
+    const named = {
+      'white': 0xFFFFFFFF, 'black': 0xFF000000, 'red': 0xFFFF0000, 'blue': 0xFF0000FF,
+      'gray': 0xFF808080, 'grey': 0xFF808080, 'silver': 0xFFC0C0C0, 'navy': 0xFF000080,
+    };
+    if (named.containsKey(v)) return Color(named[v]!);
+    final hex = RegExp(r'^#([0-9a-f]{3}|[0-9a-f]{6})$').firstMatch(v);
+    if (hex != null) {
+      var h = hex.group(1)!;
+      if (h.length == 3) h = h.split('').map((c) => '$c$c').join();
+      return Color(int.parse('ff$h', radix: 16));
+    }
+    final rgb = RegExp(r'^rgba?\(([^)]+)\)$').firstMatch(v);
+    if (rgb != null) {
+      final p = rgb.group(1)!.split(RegExp(r'[\s,/]+')).where((e) => e.isNotEmpty).toList();
+      if (p.length < 3) return null;
+      final a = p.length > 3 ? (double.tryParse(p[3]) ?? 1.0) : 1.0;
+      if (a < .05) return null;
+      return Color.fromARGB(255, int.tryParse(p[0]) ?? 0, int.tryParse(p[1]) ?? 0, int.tryParse(p[2]) ?? 0);
+    }
+    return null;
+  }
+
+  static String? _prop(String style, String name) {
+    for (final part in style.split(';')) {
+      final i = part.indexOf(':');
+      if (i > 0 && part.substring(0, i).trim().toLowerCase() == name) return part.substring(i + 1).trim();
+    }
+    return null;
+  }
+
+  /// The background colour this element paints itself, if any.
+  static Color? _ownBg(dynamic element) {
+    final style = (element.attributes['style'] ?? '').toString();
+    final bg = _prop(style, 'background-color') ?? _prop(style, 'background');
+    final fromStyle = bg == null ? null : _parseColor(bg.split(RegExp(r'\s+(?![^(]*\))')).first);
+    return fromStyle ?? _parseColor(element.attributes['bgcolor']?.toString());
+  }
+
+  static String _hex(Color c) => '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+  Map<String, String>? _darkStyles(dynamic element) {
+    final out = <String, String>{};
+    final own = _ownBg(element);
+
+    // how many light layers are above this one, and the nearest painted background
+    var lightAbove = 0;
+    Color? nearest = own;
+    for (dynamic p = element.parent; p != null && p.localName != 'html'; p = p.parent) {
+      final bg = _ownBg(p);
+      if (bg == null) continue;
+      nearest ??= bg;
+      if (HSLColor.fromColor(bg).lightness > .55) lightAbove++;
+    }
+
+    if (own != null) {
+      final c = HSLColor.fromColor(own);
+      final List children = element.children as List;
+      final logoPlate = children.isNotEmpty &&
+          element.text.toString().trim().isEmpty &&
+          children.every((dynamic child) => child.localName == 'img');
+      if (!logoPlate && c.lightness > .55) {
+        if (lightAbove == 0 && c.lightness > .85) {
+          out['background-color'] = 'transparent'; // the email's outer "page": the app shows through
+        } else {
+          final l = (0.14 + lightAbove * .035 + (1 - c.lightness) * .35).clamp(0.0, .32).toDouble();
+          final grey = c.saturation < .12;
+          out['background-color'] =
+              _hex(HSLColor.fromAHSL(1, grey ? 216 : c.hue, grey ? .38 : c.saturation * .6, l).toColor());
+        }
+      }
+    }
+
+    // text: lighten dark text that now sits on a dark background
+    final behind = nearest == null ? 0.0 : HSLColor.fromColor(nearest).lightness;
+    if (nearest == null || behind > .55 || behind < .45) {
+      final style = (element.attributes['style'] ?? '').toString();
+      final fg = _parseColor(_prop(style, 'color') ?? element.attributes['color']?.toString());
+      if (fg != null) {
+        final c = HSLColor.fromColor(fg);
+        if (c.lightness < .6) {
+          final l = c.saturation > .35 && c.lightness > .25
+              ? (c.lightness < .7 ? .7 : c.lightness) // links and coloured text stay coloured
+              : .95 - c.lightness * .45;
+          out['color'] = _hex(c.withLightness(l).toColor());
+        }
+      }
+      final border = _prop(style, 'border') ?? _prop(style, 'border-top') ?? _prop(style, 'border-bottom');
+      if (border != null && RegExp(r'#[0-9a-f]{3,6}|rgb|white', caseSensitive: false).hasMatch(border)) {
+        out['border-color'] = '#2A3A55';
+      }
+    }
+    return out.isEmpty ? null : out;
+  }
 
   bool get _hasRemoteImages => RegExp(r'<img[^>]+src="https?:', caseSensitive: false).hasMatch(widget.html);
 
@@ -1044,22 +1162,47 @@ class _MailHtmlBodyState extends State<MailHtmlBody> {
             ),
           ),
         // A normal email (just text, no colours of its own) follows the app's
-        // light/dark theme. Designed emails keep a white card (Gmail does the same).
+        // light/dark theme. A designed email keeps its design; in dark mode its
+        // light parts turn dark ("Original colors" shows it untouched on white).
         if (_simple)
           HtmlWidget(
             widget.html,
             key: ValueKey('simple-$_showRemote-${AppColors.dark}'),
             textStyle: TextStyle(fontSize: 15, height: 1.55, color: AppColors.ink),
+            customStylesBuilder: AppColors.dark ? (element) => _darkStyles(element) : null,
             customWidgetBuilder: _image,
             onTapUrl: _openLink,
           )
-        else
+        else if (AppColors.dark && !_original) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => setState(() => _original = true),
+              child: const Text('Original colors'),
+            ),
+          ),
+          HtmlWidget(
+            widget.html,
+            key: ValueKey('dark-$_showRemote'),
+            textStyle: TextStyle(fontSize: 14, height: 1.45, color: AppColors.ink),
+            customStylesBuilder: (element) => _darkStyles(element),
+            customWidgetBuilder: _image,
+            onTapUrl: _openLink,
+          ),
+        ] else ...[
+          if (AppColors.dark)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => setState(() => _original = false),
+                child: const Text('Dark colors'),
+              ),
+            ),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white, // email designs expect a white page (Gmail does the same)
+              color: Colors.white, // the email's own design, untouched
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
             ),
             clipBehavior: Clip.antiAlias,
             child: HtmlWidget(
@@ -1070,6 +1213,7 @@ class _MailHtmlBodyState extends State<MailHtmlBody> {
               onTapUrl: _openLink,
             ),
           ),
+        ],
       ],
     );
   }

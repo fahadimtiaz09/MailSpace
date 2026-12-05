@@ -504,10 +504,99 @@ function rememberImagesOk(sender) {
   } catch { /* storage blocked: only this time */ }
 }
 
+// ---------- Dark mode for emails ----------
+// Emails are designed for a white page. In the dark theme we keep the design
+// exactly as it is (layout, pictures, brand colours) and only swap the light
+// parts for dark ones, like the Gmail and Outlook apps do:
+//   light backgrounds → dark,  dark text → light,  light borders → subtle.
+// Strong colours (blue buttons, a navy header) stay as they are.
+// "Original colors" shows the untouched email.
+function cssRGB(value) {
+  const m = /rgba?\(([^)]+)\)/.exec(value || "");
+  if (!m) return null;
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return { r: p[0] / 255, g: p[1] / 255, b: p[2] / 255, a: p.length > 3 ? p[3] : 1 };
+}
+function toHSL({ r, g, b }) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min, s = l > .5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s, l };
+}
+const hslText = (h, s, l) => "hsl(" + h.toFixed(0) + " " + (s * 100).toFixed(0) + "% " + (l * 100).toFixed(0) + "%)";
+
+function darkenEmail(doc) {
+  if (!doc || !doc.body) return;
+  const win = doc.defaultView;
+  const info = new Map();           // element → lightness of the background behind it
+  const page = { l: .14, root: true };
+  const sides = ["Top", "Right", "Bottom", "Left"];
+  [doc.body, ...doc.body.querySelectorAll("*")].forEach((node) => {
+    const parent = info.get(node.parentElement) || page;
+    const cs = win.getComputedStyle(node);
+    let mine = parent;
+
+    const bg = cssRGB(cs.backgroundColor);
+    if (bg && bg.a > .05) {
+      const c = toHSL(bg);
+      const logoPlate = node.children.length && !node.textContent.trim() &&
+        [...node.children].every((child) => child.tagName === "IMG");
+      if (logoPlate) {
+        mine = { l: c.l };  // the light square behind a logo stays, so the logo is still readable
+      } else if (c.l > .55) {
+        if (parent.root && c.l > .85) {
+          // the email's outer "page" colour: let DoMailit's background show through
+          node.style.setProperty("background-color", "transparent", "important");
+          mine = { l: page.l };
+        } else {
+          // each light layer becomes a slightly lighter dark layer, so cards and boxes still stand out
+          const l = Math.min(.32, parent.l + .035 + (1 - c.l) * .35);
+          // white/grey layers take DoMailit's navy tint; coloured ones keep their own colour
+          const grey = c.s < .12;
+          node.style.setProperty("background-color", hslText(grey ? 216 : c.h, grey ? .38 : c.s * .6, l), "important");
+          mine = { l };
+        }
+      } else {
+        mine = { l: c.l };
+      }
+    }
+
+    if (mine.l < .45) {
+      const fg = cssRGB(cs.color);
+      if (fg) {
+        const c = toHSL(fg);
+        if (c.l < .6) {
+          const l = c.s > .35 && c.l > .25 ? Math.max(.7, c.l) : .95 - c.l * .45;  // links stay coloured
+          node.style.setProperty("color", hslText(c.h, c.s, l), "important");
+        }
+      }
+      sides.forEach((side) => {
+        if (parseFloat(cs["border" + side + "Width"]) > 0) {
+          const bc = cssRGB(cs["border" + side + "Color"]);
+          if (bc && toHSL(bc).l > .7) node.style.setProperty("border-" + side.toLowerCase() + "-color", "rgba(148,163,184,.28)", "important");
+        }
+      });
+    }
+    info.set(node, mine);
+  });
+}
+
+// Does the email paint its own backgrounds (a newsletter / template), or is it just text?
+function hasOwnBackground(html, css) {
+  const plain = /^(#fff(fff)?|white|transparent|none|inherit|initial)$/i;
+  const values = [];
+  (html + " " + (css || "")).replace(/bgcolor\s*=\s*["']?([^"'\s>]+)/gi, (_, v) => values.push(v));
+  (html + " " + (css || "")).replace(/background(?:-color)?\s*:\s*([^;"'}]+)/gi, (_, v) => values.push(v.trim()));
+  return values.some((v) => !plain.test(v.replace(/\s*!important/i, "").trim()) || /url\(|gradient/i.test(v));
+}
+
 function htmlBody(html, css = "", sender = "") {
   const wrap = el("div", "read-body read-html");
   css = (css || "").replace(/</g, " ");  // already cleaned on the server; can never close <style>
   const remote = hasRemoteImages(html, css);
+  const designed = hasOwnBackground(html, css);
+  if (!designed) wrap.classList.add("read-html-simple");
 
   const frame = document.createElement("iframe");
   frame.className = "mail-html";
@@ -515,28 +604,31 @@ function htmlBody(html, css = "", sender = "") {
   frame.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
   frame.setAttribute("referrerpolicy", "no-referrer");
 
-  // Simple emails (a normal Gmail/Outlook message: just text, no colours of its own)
-  // follow DoMailit's light/dark theme with no white box. Designed emails
-  // (newsletters, templates) keep their own colours on a white card, like Gmail.
-  const simple = !css && !/(bgcolor|background|color\s*[:=])/i.test(html);
-  if (simple) wrap.classList.add("read-html-simple");
+  const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
+  let original = false;   // "Original colors" chosen for this email
 
   const fit = () => {
     try {
       const doc = frame.contentDocument;
       if (doc && doc.body) {
-        // the body's own height, so a short email gets a short frame
-        frame.style.height = Math.max(Math.ceil(doc.body.getBoundingClientRect().height), 40) + "px";
+        // the email's full height, so there's never a second scrollbar inside it
+        const h = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight,
+          Math.ceil(doc.body.getBoundingClientRect().height));
+        frame.style.height = Math.max(h, 40) + "px";
       }
     } catch (_) { /* ignore */ }
   };
+  let sizeWatch = null;
   frame.addEventListener("load", () => {
+    const doc = frame.contentDocument;
+    try { if (isDark() && !original) darkenEmail(doc); } catch (_) { /* show it as it is */ }
     fit();
-    try { guardDocument(frame.contentDocument); } catch (_) { /* ignore */ }
+    try { guardDocument(doc); } catch (_) { /* ignore */ }
     try {
-      frame.contentDocument.querySelectorAll("img").forEach((img) => {
-        if (!img.complete) img.addEventListener("load", fit);
-      });
+      doc.querySelectorAll("img").forEach((img) => { if (!img.complete) img.addEventListener("load", fit); });
+      if (sizeWatch) sizeWatch.disconnect();
+      sizeWatch = new ResizeObserver(fit);
+      sizeWatch.observe(doc.body);
     } catch (_) { /* ignore */ }
     setTimeout(fit, 400);
   });
@@ -544,23 +636,30 @@ function htmlBody(html, css = "", sender = "") {
   let remoteShown = false;
   const show = (allowRemote) => {
     remoteShown = allowRemote;
+    const dark = isDark() && !original;
+    wrap.classList.toggle("read-html-original", isDark() && original);
     const imgSrc = allowRemote ? "data: https: http:" : "data:";
     const fontSrc = allowRemote ? "data: https:" : "data:";
     const page = getComputedStyle(document.body);
-    const theme = simple
+    const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+    const theme = !designed
+      // plain emails: DoMailit's font and colours
       ? "html,body{margin:0;padding:0;background:transparent;color:" + page.color + "}" +
-        "body{padding:0;display:flow-root;font:15px/1.7 " + page.fontFamily.replace(/[<>]/g, "") + ";overflow-wrap:anywhere}" +
-        "a{color:" + getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() + "}" +
+        "body{display:flow-root;font:15px/1.7 " + page.fontFamily.replace(/[<>]/g, "") + ";overflow-wrap:anywhere}" +
+        "a{color:" + primary + "}" +
         "blockquote{margin:8px 0;padding-left:12px;border-left:3px solid rgba(128,128,128,.4);opacity:.85}"
-      : "html,body{margin:0;padding:0;background:#fff;color:#202124}" +
-        "body{padding:16px;display:flow-root;font:14px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}a{color:#1a73e8}";
+      // designed emails: exactly as sent (on white when "Original colors" is chosen in the dark theme)
+      : "html,body{margin:0;padding:0;background:" + (isDark() && original ? "#fff" : "transparent") +
+        ";color:" + (dark ? "#E2E8F0" : "#202124") + "}" +
+        "body{display:flow-root;font:14px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}" +
+        "a{color:" + (dark ? "#7CB1FF" : "#1a73e8") + "}";
     frame.srcdoc =
       '<!doctype html><html><head><meta charset="utf-8">' +
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src ' + imgSrc +
       '; style-src \'unsafe-inline\'; font-src ' + fontSrc + '">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<base target="_blank">' +
-      "<style>" + theme + "img{max-width:100%;height:auto}table{max-width:100%}</style>" +
+      "<style>" + theme + "html{overflow-y:hidden}img{max-width:100%;height:auto}table{max-width:100%}</style>" +
       (css ? "<style>" + css + "</style>" : "") +  // the email's own design rules
       "</head><body>" + html + "</body></html>";
   };
@@ -584,16 +683,31 @@ function htmlBody(html, css = "", sender = "") {
     bar.append(note, actions);
     wrap.append(bar);
   }
+
+  // Dark theme: a small switch between "dark colours" and the email's original colours
+  let colorsBtn = null;
+  if (designed) {
+    colorsBtn = el("button", "mail-colors-btn");
+    colorsBtn.type = "button";
+    const label = () => {
+      colorsBtn.textContent = original ? "Dark colors" : "Original colors";
+      colorsBtn.title = original ? "Show this email in dark colours" : "Show this email exactly as it was sent";
+      colorsBtn.hidden = !isDark();
+    };
+    colorsBtn.addEventListener("click", () => { original = !original; label(); show(remoteShown); });
+    label();
+    wrap.append(colorsBtn);
+    wrap._label = label;
+  }
   wrap.append(frame);
   show(Boolean(trusted));
-  // Light/dark switched while reading → redraw a simple email in the new colours
-  if (simple) {
-    const watch = new MutationObserver(() => {
-      if (!wrap.isConnected) { watch.disconnect(); return; }
-      show(remoteShown);
-    });
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  }
+  // Light/dark switched while reading → redraw the email in the new colours
+  const watch = new MutationObserver(() => {
+    if (!wrap.isConnected) { watch.disconnect(); if (sizeWatch) sizeWatch.disconnect(); return; }
+    if (wrap._label) wrap._label();
+    show(remoteShown);
+  });
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return wrap;
 }
 

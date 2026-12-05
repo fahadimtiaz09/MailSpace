@@ -434,10 +434,19 @@
 .read-html:empty::before { content: none; }
 .mail-html {
   display: block; width: 100%; min-height: 60px; height: 200px;
-  border: 1px solid var(--border); border-radius: var(--r-md);
-  background: #fff; color-scheme: light;
+  border: 0; border-radius: var(--r-md);
+  background: transparent; color-scheme: normal;
 }
-.read-html-simple .mail-html { border: 0; border-radius: 0; background: transparent; color-scheme: normal; }
+.read-html-simple .mail-html { border-radius: 0; }
+.read-html-original .mail-html { background: #fff; color-scheme: light; }
+.mail-colors-btn {
+  display: block; margin: 0 0 8px auto; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2);
+  font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer;
+}
+.mail-colors-btn:hover { color: var(--text); border-color: var(--primary); }
+.mail-colors-btn[hidden] { display: none; }
 .images-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px 12px; flex-wrap: wrap;
   margin-bottom: 14px; padding: 10px 12px 10px 14px;

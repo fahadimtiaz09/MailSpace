@@ -18,9 +18,12 @@ from database import addresses, attachment_files, calls, domains, mailboxes, mes
 from routes.calls import find_user_by_address
 from push import push_subscriptions
 from routes.messages import delete_files
+from config import Config
+from plans import official_addresses
 from security import drop_session_account, login_required, now_utc, parse_object_id, rate_limited
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/api")
+DOMAILIT_AVATAR = "/api/avatar/domailit?v=1"
 
 MAX_AVATAR = 2 * 1024 * 1024        # 2 MB (the website/app shrink it before uploading)
 MAX_NAME = 50
@@ -180,6 +183,10 @@ def delete_avatar():
 @profile_bp.get("/avatar/<user_id>")
 @login_required
 def get_avatar(user_id):
+    if user_id == "domailit":  # DoMailit's own addresses (support@, security@, calls@ …) show our logo
+        response = send_file(str(Config.FRONTEND_DIR / "domailit-avatar.png"), mimetype="image/png", max_age=86400)
+        response.headers["Cache-Control"] = "private, max-age=86400"
+        return response
     oid = parse_object_id(user_id)
     user = users.find_one({"_id": oid}) if oid else None
     if user is None or not user.get("avatar_file_id"):
@@ -202,7 +209,11 @@ def people():
     """Names and pictures for DoMailit addresses. Outside addresses (Gmail…) are left out."""
     emails = [e.strip().lower() for e in request.args.get("emails", "").split(",") if "@" in e][:60]
     found = {}
+    official = official_addresses()
     for email in dict.fromkeys(emails):
+        if email in official:  # support@, security@, alerts@, calls@ … → the DoMailit logo
+            found[email] = {"name": None, "avatar": DOMAILIT_AVATAR}
+            continue
         user = find_user_by_address(email)
         if user:
             found[email] = {"name": user.get("display_name") or None, "avatar": avatar_url(user)}
