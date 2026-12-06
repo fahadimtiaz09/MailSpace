@@ -105,6 +105,25 @@ def usable(user):
     return user is not None and user.get("status") == "active" and not is_expired(user)
 
 
+# ---------- Signing out other devices ----------
+# Every account has a "session_version". Each browser/phone remembers the version it
+# signed in with. Changing or resetting the password raises the version, so every
+# OTHER signed-in device is signed out (e.g. someone who had stolen the old password).
+def session_version(user):
+    return int((user or {}).get("session_version") or 0)
+
+
+def remember_session_version(user):
+    versions = dict(session.get("sv") or {})
+    versions[str(user["_id"])] = session_version(user)
+    session["sv"] = versions
+
+
+def session_still_valid(user):
+    """False if the password was changed/reset after this device signed in."""
+    return (session.get("sv") or {}).get(str(user["_id"]), 0) == session_version(user)
+
+
 def drop_session_account(user_id):
     """Sign one account out of this browser. Moves to the next account, if any.
     Returns how many accounts are still signed in."""
@@ -114,6 +133,8 @@ def drop_session_account(user_id):
         session.clear()
         return 0
     session["accounts"] = rest
+    if session.get("sv"):
+        session["sv"] = {k: v for k, v in session["sv"].items() if k in rest}
     if session.get("user_id") == user_id or session.get("user_id") not in rest:
         session["user_id"] = rest[0]
     return len(rest)
@@ -123,6 +144,9 @@ def _current_user():
     """(user, error_response). Checks the account in use and that this tab still shows it."""
     user_id = parse_object_id(session.get("user_id"))
     user = users.find_one({"_id": user_id}) if user_id else None
+    if user is not None and not session_still_valid(user):
+        drop_session_account(str(user["_id"]))  # password changed on another device
+        return None, (jsonify({"error": "Your password was changed. Please log in again."}), 401)
     if not usable(user):
         expired = user is not None and user.get("status") == "active" and is_expired(user)
         if session.get("user_id"):

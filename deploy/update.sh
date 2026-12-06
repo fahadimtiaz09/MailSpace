@@ -5,7 +5,7 @@ set -euo pipefail
 APP_DIR="/opt/domailit"
 git -C "$APP_DIR" config --global --add safe.directory "$APP_DIR" || true
 git -C "$APP_DIR" pull --ff-only
-"$APP_DIR/venv/bin/pip" install -r "$APP_DIR/backend/requirements.txt"
+"$APP_DIR/venv/bin/pip" install --upgrade -r "$APP_DIR/backend/requirements.txt"  # also picks up security fixes (Werkzeug, cryptography)
 chown -R domailit:domailit "$APP_DIR"
 # Jobs: daily emails about the free Premium month ending (trial_reminders.py),
 # and every minute: send scheduled emails whose time has come (scheduled_send.py)

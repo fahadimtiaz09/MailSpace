@@ -20,7 +20,7 @@ import qr
 import totp
 from config import Config
 from database import users
-from security import login_required, note_attempt, now_utc, parse_object_id, rate_limited, usable
+from security import login_required, note_attempt, remember_session_version, now_utc, parse_object_id, rate_limited, usable
 
 twofa_bp = Blueprint("twofa", __name__, url_prefix="/api/auth")
 
@@ -155,7 +155,9 @@ def enable():
     users.update_one({"_id": u["_id"]}, {
         "$set": {"totp_secret": crypto.seal(pending), "totp_enabled": True, "totp_enabled_at": now_utc(),
                  "totp_last_step": step, "totp_backup_codes": hashes},
+        "$inc": {"session_version": 1},  # other devices must sign in again (now with the code)
         "$unset": {"totp_pending": "", "totp_pending_at": ""}})
+    remember_session_version(users.find_one({"_id": u["_id"]}))  # this device stays signed in
     security_email(u, "Two-step verification is on", [
         f"Hi {u.get('display_name') or u['username']},",
         "",

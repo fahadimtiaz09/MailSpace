@@ -1,6 +1,7 @@
 """inbound.py — receive email from the outside world (Gmail, etc.) through Resend.
 Resend sends an 'email.received' webhook; we fetch the body and attachments and deliver it."""
 import base64
+import hmac
 import re
 from email.header import decode_header, make_header
 from email.utils import parseaddr
@@ -107,7 +108,7 @@ def sender_of(full, data):
 @inbound_bp.post("/<secret>")
 def receive(secret):
     # Only Resend knows this secret URL
-    if not Config.INBOUND_SECRET or secret != Config.INBOUND_SECRET:
+    if not Config.INBOUND_SECRET or not hmac.compare_digest(secret.encode(), Config.INBOUND_SECRET.encode()):
         return jsonify({"error": "not found"}), 404
 
     event = request.get_json(silent=True) or {}

@@ -10,7 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from config import Config
 from database import users
 from plans import LIMITS, is_premium, plan_name, verified_kind, TRIAL_DAYS
-from security import (MAX_ACCOUNTS, note_attempt, contact_address, drop_session_account, is_expired, login_required,
+from security import (MAX_ACCOUNTS, note_attempt, remember_session_version, session_still_valid, contact_address, drop_session_account, is_expired, login_required,
                       now_utc, parse_object_id, rate_limited, session_account_ids, to_iso, usable)
 from email_service import ExternalSendError, external_sending_ready, send_external
 
@@ -80,12 +80,15 @@ def start_session(user, add=False):
     user_id = str(user["_id"])
     keep = [i for i in session_account_ids() if i != user_id] if add else []
     csrf = session.get("csrf_token") if add else None
+    versions = {k: v for k, v in (session.get("sv") or {}).items() if k in keep}
     session.clear()  # fresh session on every login
     session.permanent = True
     if csrf:
         session["csrf_token"] = csrf  # other open tabs keep working
     session["accounts"] = ([user_id] + keep)[:MAX_ACCOUNTS]
     session["user_id"] = user_id
+    session["sv"] = versions
+    remember_session_version(user)  # a later password change signs this device out
 
 
 def account_limit(extra_user=None):
@@ -294,7 +297,7 @@ def accounts():
     result, valid = [], []
     for i in ids:
         u = found.get(i)
-        if not usable(u):
+        if not usable(u) or not session_still_valid(u):
             continue
         valid.append(i)
         result.append({"id": i, "email": u["email"], "username": u["username"],
@@ -320,9 +323,9 @@ def switch_account():
     if user_id not in session_account_ids():
         return error("That account isn't signed in here. Log in to it first.", 401)
     user = users.find_one({"_id": parse_object_id(user_id)})
-    if not usable(user):
+    if not usable(user) or not session_still_valid(user):
         drop_session_account(user_id)
-        return error("That account can no longer be used. Log in again.", 401)
+        return error("That account can no longer be used here. Log in again.", 401)
     session["user_id"] = user_id
     return jsonify({"user": public_user(user)})
 
@@ -345,8 +348,10 @@ def change_password():
     if check_password_hash(g.user["password_hash"], new):
         return error("The new password is the same as the current one.")
 
-    users.update_one({"_id": g.user["_id"]}, {"$set": {"password_hash": generate_password_hash(new)}})
-    return jsonify({"ok": True})
+    users.update_one({"_id": g.user["_id"]}, {"$set": {"password_hash": generate_password_hash(new)},
+                                              "$inc": {"session_version": 1}})
+    remember_session_version(users.find_one({"_id": g.user["_id"]}))  # this device stays signed in
+    return jsonify({"ok": True, "signed_out_other_devices": True})
 
 @auth_bp.post("/recovery")
 @login_required
@@ -488,7 +493,11 @@ def forgot_reset():
         stored = user.get("security_answer_hash")
         if not stored:
             return error("That account has no security question.")
+        answer_key = "answer-wrong:" + str(user["_id"])  # per account, so changing IP doesn't help
+        if rate_limited(answer_key, 5, 3600, record=False):
+            return error("Too many wrong answers. Please wait an hour, or use your recovery email.", 429)
         if not check_password_hash(stored, normalize_answer(data.get("answer", ""))):
+            note_attempt(answer_key, 3600)
             return error("That answer is wrong.")
     else:
         return error("Choose how you want to reset.")
@@ -496,6 +505,7 @@ def forgot_reset():
     # Success — set the new password and clear the reset code
     users.update_one({"_id": user["_id"]}, {
         "$set": {"password_hash": generate_password_hash(new_password)},
+        "$inc": {"session_version": 1},  # every device that was signed in is signed out
         "$unset": {"reset_code_hash": "", "reset_expires": "", "reset_attempts": ""},
     })
     return jsonify({"ok": True})
