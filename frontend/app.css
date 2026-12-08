@@ -1079,3 +1079,14 @@
 .scheduled-bar-text { display: inline-flex; align-items: center; gap: 10px; font-size: .92rem; color: var(--text); }
 .scheduled-bar-text .i { color: var(--primary); flex: none; }
 .scheduled-bar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Outside email records (My domains) */
+.rec-list { display: grid; gap: 12px; }
+.rec-card { border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px 16px; display: grid; gap: 10px; }
+.rec-top { display: flex; align-items: center; gap: 12px; }
+.rec-top .grow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rec-purpose { font-size: .82rem; color: var(--text-2); }
+.rec-field { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; }
+.rec-label { font-size: .78rem; font-weight: 600; color: var(--text-3, var(--text-2)); }
+.rec-field code { word-break: break-all; }
+@media (max-width: 560px) { .rec-field { grid-template-columns: 1fr; gap: 4px; } }

@@ -554,6 +554,13 @@ class ApiClient {
     return Domain.fromJson(data['domain'] as Map<String, dynamic>);
   }
 
+  /// Set up outside email (Gmail, Outlook, …) for a verified domain, or re-check its records.
+  /// Returns the updated domain and a message to show.
+  Future<(Domain, String)> outsideEmail(String domainId) async {
+    final data = await _post('/domains/$domainId/outside');
+    return (Domain.fromJson(data['domain'] as Map<String, dynamic>), (data['message'] as String?) ?? '');
+  }
+
   Future<void> removeDomain(String domainId) async {
     await _delete('/domains/$domainId');
   }

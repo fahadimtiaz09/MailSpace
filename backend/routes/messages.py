@@ -13,7 +13,7 @@ from werkzeug.utils import secure_filename
 import crypto
 from config import Config
 from database import addresses, attachment_files, domains, mailboxes, messages, users
-from routes.domains import allowed_from_addresses
+from routes.domains import allowed_from_addresses, outside_send_problem
 from push import notify, notify_new_mail
 from email_service import ExternalSendError, external_sending_ready, send_external
 from safety import check_message
@@ -466,11 +466,9 @@ def send_message():
     if external:
         if not external_sending_ready():
             return error("Sending to outside addresses is not set up on this server.")
-        if not from_email.endswith("@" + Config.MAIL_DOMAIN):
-            return error(
-                f"Outside addresses can only be emailed from your @{Config.MAIL_DOMAIN} address. "
-                "Choose it in the From box."
-            )
+        problem = outside_send_problem(me, from_email)
+        if problem:
+            return error(problem)
 
     # Two addresses can belong to the same person: give them only one copy
     recipients = list({u["_id"]: u for u in found.values()}.values())
@@ -687,7 +685,7 @@ def deliver_scheduled(message_id):
     found, external, problem = resolve_recipients(to_emails)
     if problem:
         return fail(problem)
-    if external and (not external_sending_ready() or not from_email.endswith("@" + Config.MAIL_DOMAIN)):
+    if external and (not external_sending_ready() or outside_send_problem(sender, from_email)):
         return fail("Outside addresses can't be emailed from this address.")
     recipients = list({u["_id"]: u for u in found.values()}.values())
     attachments = m.get("attachments") or []

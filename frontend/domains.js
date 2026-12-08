@@ -540,29 +540,8 @@ function renderDetails(d) {
   if (!verified) own.box.append(providerHelp(d));
   main.append(own.box);
 
-  // Email authentication — honest status: DoMailit doesn't manage these yet
-  const auth = panel("Email authentication", "SPF, DKIM and DMARC tell other mail servers that messages from " + d.name + " are genuine.");
-  const rows = el("div", "auth-rows");
-  [
-    ["SPF", "Lists the servers allowed to send mail for your domain."],
-    ["DKIM", "Signs each message so receivers can check it wasn't changed."],
-    ["DMARC", "Tells receivers what to do with mail that fails SPF or DKIM."],
-  ].forEach(([key, desc]) => {
-    const row = el("div", "auth-row");
-    const t = el("div", "grow");
-    t.append(el("strong", null, key), el("p", null, desc));
-    const tile = el("span", "auth-key");
-    tile.append(icon("shield", "i-sm"));
-    row.append(tile, t, el("span", "badge", "Not configured"));
-    rows.append(row);
-  });
-  const note = el("div", "alert alert-info");
-  note.style.marginTop = "14px";
-  note.append(icon("info", "i-sm"), el("span", null,
-    "DoMailit doesn't generate or check SPF, DKIM or DMARC records for custom domains yet, so there's nothing to add here. " +
-    "Addresses on " + d.name + " currently send and receive mail between DoMailit accounts."));
-  auth.box.append(rows, note);
-  main.append(auth.box);
+  // Outside email: Gmail, Outlook, … (DNS records from our email provider)
+  main.append(outsidePanel(d));
 
   // Addresses
   main.append(addressesPanel(d));
@@ -587,10 +566,17 @@ function renderDetails(d) {
   // Side: how it works
   const how = panel("How these addresses work");
   const list = el("ul", "list-plain");
+  const out = d.outside || {};
   [
-    "Mail sent to an address on " + d.name + " from another DoMailit account arrives in your inbox.",
-    "You can choose these addresses in the From box when writing to DoMailit users.",
-    "Mail to Gmail, Outlook and other providers is sent from your main DoMailit address.",
+    out.can_receive
+      ? "Email sent to an address on " + d.name + " from anywhere (Gmail, Outlook, DoMailit…) arrives in your inbox."
+      : "Email sent to an address on " + d.name + " from another DoMailit account arrives in your inbox.",
+    out.can_send
+      ? "Choose these addresses in the From box to email anyone, including Gmail and Outlook."
+      : "Choose these addresses in the From box when writing to DoMailit users.",
+    out.can_send
+      ? "Every email is signed (DKIM) so other providers can trust it."
+      : "Until outside email is ready, mail to Gmail and Outlook is sent from your main DoMailit address.",
   ].forEach((t) => {
     const li = el("li");
     li.append(icon("info", "i-sm"), el("span", null, t));
@@ -612,6 +598,107 @@ function renderDetails(d) {
   grid.append(main, side);
   wrap.append(grid);
   view.replaceChildren(wrap);
+}
+
+// ---------- Outside email (Gmail, Outlook, …) ----------
+const OUTSIDE_TEXT = {
+  locked: ["Verify ownership first", "Once " + "this domain is verified, the records for outside email appear here.", "badge"],
+  not_set_up: ["Not set up yet", "Click Set up to get the records for sending and receiving outside email.", "badge"],
+  unavailable: ["Coming soon", "", "badge badge-warning"],
+  failed: ["Couldn't set up", "", "badge badge-error"],
+  pending: ["Waiting for DNS", "Add the records below at your domain provider, then click Check records.", "badge badge-warning badge-pending"],
+  partial: ["Almost there", "Some records are verified. The rest usually follow within a few hours.", "badge badge-warning badge-pending"],
+  active: ["Active", "", "badge badge-success"],
+};
+
+function recordStatusBadge(status) {
+  const map = { verified: ["Verified", "badge badge-success"], failed: ["Failed", "badge badge-error"],
+    temporary_failure: ["Retrying", "badge badge-warning"], pending: ["Checking", "badge badge-warning badge-pending"] };
+  const [text, cls] = map[status] || ["Not found yet", "badge"];
+  return el("span", cls, text);
+}
+
+function outsidePanel(d) {
+  const out = d.outside || { status: "locked", records: [] };
+  const p = panel("Outside email (Gmail, Outlook…)",
+    "Send and receive email on " + d.name + " with anyone, not just DoMailit accounts.");
+  const [title, help, badgeCls] = OUTSIDE_TEXT[out.status] || OUTSIDE_TEXT.locked;
+
+  const box = el("div", "verify-box" + (out.status === "active" ? " ok" : ""));
+  const orb = el("span", "verify-orb");
+  orb.append(icon(out.status === "active" ? "check-circle" : out.status === "locked" ? "lock" : "clock"));
+  const t = el("div", "grow");
+  const sendTxt = out.can_send ? "Sending: on" : "Sending: off";
+  const recvTxt = out.can_receive ? "Receiving: on" : "Receiving: off";
+  t.append(el("strong", null, title),
+    el("p", null, out.status === "active" ? "Your addresses on " + d.name + " work with every email provider."
+      : (out.message || help) + (out.status === "partial" ? " (" + sendTxt + " · " + recvTxt + ")" : "")));
+  box.append(orb, t);
+  if (out.status === "active") box.append(el("span", badgeCls, "Active"));
+  p.box.append(box);
+
+  const canAct = d.status === "verified" && ["not_set_up", "failed", "unavailable", "pending", "partial", "active"].includes(out.status);
+  if (canAct) {
+    const btn = el("button", "btn btn-sm " + (out.status === "active" ? "btn-ghost" : "btn-primary"));
+    btn.type = "button";
+    const label = ["not_set_up", "failed", "unavailable"].includes(out.status) ? "Set up outside email" : "Check records";
+    btn.append(icon("refresh", "i-sm"), el("span", null, label));
+    btn.style.marginTop = "12px";
+    btn.addEventListener("click", async () => {
+      setBusy(btn, true, "Checking…");
+      try {
+        const data = await api("/api/domains/" + encodeURIComponent(d.id) + "/outside", { method: "POST" });
+        toast(data.message, data.domain.outside.status === "active" ? "success" : "info");
+        Object.assign(d, data.domain);
+        renderDetails(d);
+      } catch (err) {
+        setBusy(btn, false);
+        toast(err.message, "error");
+      }
+    });
+    p.box.append(btn);
+  }
+
+  if ((out.records || []).length) {
+    const intro = el("p", "muted");
+    intro.style.margin = "18px 0 10px";
+    intro.textContent = "Add these records at your domain provider (where you bought " + d.name + "). " +
+      "Copy each one exactly. Some providers add \"." + d.name + "\" to the Host by themselves.";
+    p.box.append(intro, outsideTable(out.records));
+    if (!out.can_receive) {
+      const warn = el("div", "alert alert-warning");
+      warn.style.marginTop = "14px";
+      warn.append(icon("alert", "i-sm"), el("span", null,
+        "The MX record decides where email for " + d.name + " goes. If you already get email on this domain " +
+        "somewhere else (for example Google Workspace), adding it moves new incoming email to DoMailit."));
+      p.box.append(warn);
+    }
+  }
+  return p.box;
+}
+
+function outsideTable(records) {
+  // One card per record (long DKIM values need the full width)
+  const list = el("div", "rec-list");
+  records.forEach((r) => {
+    const card = el("div", "rec-card");
+    const top = el("div", "rec-top");
+    const what = el("div", "grow");
+    what.append(el("span", "type-pill", r.type), el("span", "rec-purpose", r.purpose));
+    top.append(what, recordStatusBadge(r.status));
+    card.append(top);
+    const field = (label, value) => {
+      const row = el("div", "rec-field");
+      const c = el("div", "dns-cell-copy");
+      c.append(el("code", null, value), copyButton(value));
+      row.append(el("span", "rec-label", label), c);
+      return row;
+    };
+    card.append(field("Host / Name", r.host), field("Value", r.value));
+    if (r.priority != null) card.append(field("Priority", String(r.priority)));
+    list.append(card);
+  });
+  return list;
 }
 
 function dnsTable(d) {

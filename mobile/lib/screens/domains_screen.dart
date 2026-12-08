@@ -276,7 +276,15 @@ class _DomainCard extends StatelessWidget {
               const SizedBox(height: 10),
               _kv('Ownership', d.isVerified ? 'Verified' : 'Not yet'),
               if (d.isVerified) _kv('Addresses', '${d.addresses.length} created'),
-              if (d.isVerified) _kv('Email authentication', 'Not configured'),
+              if (d.isVerified)
+                _kv('Outside email', const {
+                      'active': 'Active',
+                      'partial': 'Almost there',
+                      'pending': 'Waiting for DNS',
+                      'unavailable': 'Coming soon',
+                      'failed': 'Needs attention',
+                    }[d.outside.status] ??
+                    'Not set up'),
               const SizedBox(height: 6),
               Text(d.isVerified ? 'Manage →' : 'Finish setup →',
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),

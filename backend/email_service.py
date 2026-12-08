@@ -103,3 +103,64 @@ def send_external(from_email, from_name, to_emails, subject, body, attachments=N
         raise ExternalSendError("Could not reach the email provider. Please try again.") from None
 
     return result.get("id")
+
+
+# ---------- Customers' own domains (Resend Domains API) ----------
+# To send from info@yourbusiness.com to Gmail/Outlook, and to receive mail there,
+# the domain has to be added to our Resend account and verified with DNS records
+# (DKIM + SPF for sending, an MX record for receiving).
+DOMAINS_URL = "https://api.resend.com/domains"
+
+
+class ResendError(Exception):
+    def __init__(self, message, status=0):
+        super().__init__(message)
+        self.status = status
+
+
+def resend_api(method, url, body=None):
+    if not Config.RESEND_API_KEY:
+        raise ResendError("Outside email isn't set up on this server.")
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8") if body is not None else None,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {Config.RESEND_API_KEY}",
+            "Content-Type": "application/json",
+            "User-Agent": "DoMailit/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("message", "")
+        except Exception:
+            detail = ""
+        raise ResendError(detail or f"The email provider returned error {exc.code}.", exc.code) from None
+    except (urllib.error.URLError, TimeoutError):
+        raise ResendError("Could not reach the email provider. Please try again.") from None
+
+
+def create_resend_domain(name):
+    """Add a customer's domain (sending + receiving). Returns Resend's domain object."""
+    return resend_api("POST", DOMAINS_URL, {
+        "name": name,
+        "capabilities": {"sending": "enabled", "receiving": "enabled"},
+    })
+
+
+def get_resend_domain(resend_id):
+    return resend_api("GET", f"{DOMAINS_URL}/{resend_id}")
+
+
+def verify_resend_domain(resend_id):
+    """Ask Resend to look up the DNS records again (it re-checks in the background)."""
+    return resend_api("POST", f"{DOMAINS_URL}/{resend_id}/verify")
+
+
+def delete_resend_domain(resend_id):
+    return resend_api("DELETE", f"{DOMAINS_URL}/{resend_id}")

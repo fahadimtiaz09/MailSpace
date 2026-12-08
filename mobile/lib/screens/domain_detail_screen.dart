@@ -193,7 +193,11 @@ class _DomainDetailScreenState extends State<DomainDetailScreen> {
             // ① step bar
             _StepBar(verified: d.isVerified),
             const SizedBox(height: 18),
-            if (!d.isVerified) ..._verifySection(d) else ..._addressesSection(d),
+            if (!d.isVerified) ..._verifySection(d) else ...[
+              ..._addressesSection(d),
+              const SizedBox(height: 24),
+              ..._outsideSection(d),
+            ],
             const SizedBox(height: 28),
 
             // Danger zone
@@ -340,7 +344,7 @@ class _DomainDetailScreenState extends State<DomainDetailScreen> {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            SizedBox(width: 52, child: Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted))),
+            SizedBox(width: 62, child: Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted))),
             Expanded(
               child: SelectableText(value, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
             ),
@@ -353,6 +357,137 @@ class _DomainDetailScreenState extends State<DomainDetailScreen> {
           ],
         ),
       );
+
+  // ---------------- outside email (Gmail, Outlook, …) ----------------
+
+  bool _outsideBusy = false;
+
+  Future<void> _outsideCheck() async {
+    setState(() => _outsideBusy = true);
+    try {
+      final (d, message) = await _api.outsideEmail(_domain.id);
+      if (!mounted) return;
+      setState(() => _domain = d);
+      if (message.isNotEmpty) _snack(message);
+    } on ApiException catch (e) {
+      if (mounted) _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _outsideBusy = false);
+    }
+  }
+
+  List<Widget> _outsideSection(Domain d) {
+    final o = d.outside;
+    final active = o.status == 'active';
+    const titles = {
+      'not_set_up': 'Not set up yet',
+      'unavailable': 'Coming soon',
+      'failed': "Couldn't set up",
+      'pending': 'Waiting for DNS',
+      'partial': 'Almost there',
+      'active': 'Active',
+      'locked': 'Verify ownership first',
+    };
+    final help = o.message.isNotEmpty
+        ? o.message
+        : active
+            ? 'Addresses on ${d.name} work with every email provider.'
+            : o.status == 'not_set_up'
+                ? 'Tap Set up to get the records for sending and receiving outside email.'
+                : 'Add the records below at your domain provider, then tap Check records.';
+    final setUp = ['not_set_up', 'failed', 'unavailable'].contains(o.status);
+    return [
+      Text('Outside email (Gmail, Outlook…)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
+      const SizedBox(height: 4),
+      Text('Send and receive on ${d.name} with anyone, not just DoMailit accounts.',
+          style: TextStyle(fontSize: 13, color: AppColors.muted)),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: active ? AppColors.successSoft : AppColors.warningSoft,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(active ? Icons.check_circle_outline : Icons.schedule,
+                color: active ? AppColors.success : AppColors.warning),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titles[o.status] ?? o.status, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                  const SizedBox(height: 2),
+                  Text(help, style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.ink)),
+                  if (o.status == 'partial')
+                    Text('Sending: ${o.canSend ? "on" : "off"} · Receiving: ${o.canReceive ? "on" : "off"}',
+                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      for (final r in o.records) ...[
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border, width: 1.5),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(6)),
+                    child: Text(r.type, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(r.purpose, style: TextStyle(fontSize: 12, color: AppColors.muted))),
+                  Text(r.isVerified ? 'Verified' : 'Not found yet',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+                          color: r.isVerified ? AppColors.success : AppColors.warning)),
+                ],
+              ),
+              _recordRow('Host', r.host, () => _copy(r.host, 'Host')),
+              _recordRow('Value', r.value, () => _copy(r.value, 'Value')),
+              if (r.priority != null) _recordRow('Priority', '${r.priority}', () => _copy('${r.priority}', 'Priority')),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (o.records.isNotEmpty && !o.canReceive)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            'The MX record decides where email for ${d.name} goes. If you already get email on this domain '
+            'somewhere else (for example Google Workspace), adding it moves new incoming email to DoMailit.',
+            style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.muted),
+          ),
+        ),
+      if (o.status != 'locked' && active)
+        OutlinedButton(
+          onPressed: _outsideBusy ? null : _outsideCheck,
+          child: _outsideBusy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+              : const Text('Check records'),
+        )
+      else if (o.status != 'locked')
+        FilledButton(
+          onPressed: _outsideBusy ? null : _outsideCheck,
+          child: _outsideBusy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+              : Text(setUp ? 'Set up outside email' : 'Check records'),
+        ),
+    ];
+  }
 
   // ---------------- step 3: addresses ----------------
 

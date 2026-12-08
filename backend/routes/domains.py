@@ -10,6 +10,8 @@ from pymongo.errors import DuplicateKeyError
 
 from config import Config
 from database import addresses, domains
+from email_service import (ResendError, create_resend_domain, delete_resend_domain,
+                           get_resend_domain, verify_resend_domain)
 from plans import is_premium
 from security import contact_address, login_required, official_addresses, now_utc, parse_object_id, rate_limited, to_iso
 
@@ -34,6 +36,126 @@ def clean_domain_name(value):
     return name.split("/")[0].rstrip(".")
 
 
+# ---------- Outside email (Gmail, Outlook, …) for a customer's domain ----------
+RECORD_PURPOSE = {
+    "DKIM": "Signs your emails so Gmail and Outlook trust them",
+    "SPF": "Allows DoMailit to send email for your domain",
+    "Receiving MX": "Delivers email sent to your domain into DoMailit",
+}
+
+
+def outside_records(resend_domain):
+    """Resend's DNS records, in the shape the website and app show."""
+    out = []
+    for r in (resend_domain or {}).get("records") or []:
+        kind = r.get("record") or ""
+        if kind == "Tracking":
+            continue  # we don't use open/click tracking
+        out.append({
+            "record": kind,
+            "type": r.get("type") or "",
+            "host": r.get("name") or "@",
+            "value": r.get("value") or "",
+            "priority": r.get("priority"),
+            "status": r.get("status") or "not_started",
+            "purpose": RECORD_PURPOSE.get(kind, ""),
+        })
+    return out
+
+
+def outside_state(records):
+    """(can_send, can_receive) from the records' statuses."""
+    send = [r for r in records if r["record"] in ("DKIM", "SPF")]
+    receive = [r for r in records if r["record"] == "Receiving MX"]
+    ok = lambda rs: bool(rs) and all(r["status"] == "verified" for r in rs)
+    return ok(send), ok(receive)
+
+
+def public_outside(d):
+    records = d.get("outside_records") or []
+    send, receive = bool(d.get("outside_send")), bool(d.get("outside_receive"))
+    if d.get("status") != "verified":
+        status = "locked"           # prove ownership first
+    elif not d.get("resend_id"):
+        status = d.get("outside_status") or "not_set_up"   # not_set_up | unavailable | failed
+    elif send and receive:
+        status = "active"
+    elif send or receive:
+        status = "partial"
+    else:
+        status = "pending"
+    return {
+        "status": status,
+        "can_send": send,
+        "can_receive": receive,
+        "records": records,
+        "message": d.get("outside_error") or "",
+        "checked_at": to_iso(d.get("outside_checked_at")),
+    }
+
+
+def setup_outside(d):
+    """Add the (ownership-verified) domain to Resend and save its DNS records.
+    Never raises: problems are saved on the domain and shown to the user."""
+    if d.get("resend_id"):
+        return d
+    update = {"outside_checked_at": now_utc()}
+    try:
+        created = create_resend_domain(d["name"])
+        records = outside_records(created)
+        update.update({"resend_id": created.get("id"), "outside_records": records,
+                       "outside_send": False, "outside_receive": False,
+                       "outside_status": "pending", "outside_error": ""})
+    except ResendError as exc:
+        text = str(exc)
+        if "limit" in text.lower() or exc.status == 402:
+            update.update({"outside_status": "unavailable",
+                           "outside_error": "Outside email for new domains is coming soon: DoMailit has "
+                                            "reached its current limit. Your domain works between "
+                                            "DoMailit accounts in the meantime."})
+        else:
+            update.update({"outside_status": "failed",
+                           "outside_error": f"We couldn't set up outside email yet: {text}"})
+    domains.update_one({"_id": d["_id"]}, {"$set": update})
+    return domains.find_one({"_id": d["_id"]})
+
+
+def refresh_outside(d):
+    """Ask Resend to re-check the DNS records and save what it says."""
+    if not d.get("resend_id"):
+        return d
+    try:
+        verify_resend_domain(d["resend_id"])
+    except ResendError:
+        pass  # still read the current state below
+    try:
+        info = get_resend_domain(d["resend_id"])
+    except ResendError as exc:
+        domains.update_one({"_id": d["_id"]}, {"$set": {"outside_error": str(exc), "outside_checked_at": now_utc()}})
+        return domains.find_one({"_id": d["_id"]})
+    records = outside_records(info)
+    send, receive = outside_state(records)
+    domains.update_one({"_id": d["_id"]}, {"$set": {
+        "outside_records": records, "outside_send": send, "outside_receive": receive,
+        "outside_error": "", "outside_checked_at": now_utc()}})
+    return domains.find_one({"_id": d["_id"]})
+
+
+def outside_send_problem(user, from_email):
+    """None if `from_email` may email Gmail/Outlook/…; otherwise the reason (for the user)."""
+    if from_email.endswith("@" + Config.MAIL_DOMAIN):
+        return None
+    domain = from_email.rsplit("@", 1)[-1]
+    d = domains.find_one({"name": domain, "status": "verified"})
+    if d and d.get("outside_send"):
+        if not is_premium(user):
+            return (f"Sending to outside addresses from {domain} is part of Premium. "
+                    f"Renew Premium, or choose your @{Config.MAIL_DOMAIN} address in the From box.")
+        return None
+    return (f"{domain} isn't set up for outside email yet. Finish it in My domains → {domain}, "
+            f"or choose your @{Config.MAIL_DOMAIN} address in the From box.")
+
+
 def public_domain(d, domain_addresses=None):
     return {
         "id": str(d["_id"]),
@@ -50,6 +172,7 @@ def public_domain(d, domain_addresses=None):
             },
         ],
         "addresses": domain_addresses or [],
+        "outside": public_outside(d),
     }
 
 
@@ -144,7 +267,7 @@ def verify_domain(domain_id):
     if d is None:
         return error("Domain not found.", 404)
     if d["status"] == "verified":
-        return jsonify({"domain": public_domain(d), "message": "This domain is already verified."})
+        return jsonify({"domain": public_domain(d, domain_addresses(d)), "message": "This domain is already verified."})
 
     expected = f"domailit-verify={d['token']}"
     found = lookup_txt(f"{VERIFY_HOST}.{d['name']}")
@@ -172,8 +295,37 @@ def verify_domain(domain_id):
     except DuplicateKeyError:
         return error("Another DoMailit account has already verified this domain.", 409)
 
-    d = domains.find_one({"_id": d["_id"]})
-    return jsonify({"domain": public_domain(d), "message": f"{d['name']} is verified! 🎉"})
+    d = setup_outside(domains.find_one({"_id": d["_id"]}))  # next step: records for Gmail/Outlook
+    return jsonify({"domain": public_domain(d, domain_addresses(d)), "message": f"{d['name']} is verified! 🎉"})
+
+
+def domain_addresses(d):
+    return [public_address(a) for a in addresses.find({"domain_id": d["_id"]}).sort("email", 1)]
+
+
+@domains_bp.post("/<domain_id>/outside")
+@login_required
+def outside_setup_or_check(domain_id):
+    """Set up outside email for a verified domain, or re-check its DNS records."""
+    if rate_limited(f"outside:{g.user['_id']}", 20, 600):
+        return error("Too many checks. Please wait a few minutes.", 429)
+    d = find_domain(domain_id)
+    if d is None:
+        return error("Domain not found.", 404)
+    if d["status"] != "verified":
+        return error("Verify that you own the domain first.")
+    if not is_premium(g.user):
+        return error("Outside email for your domain is part of DoMailit Premium.", 403)
+    if d.get("resend_id"):
+        d = refresh_outside(d)
+    else:
+        d = setup_outside(d)
+    out = public_outside(d)
+    msg = {"active": f"All set! {d['name']} can now send and receive email from anywhere. 🎉",
+           "partial": "Almost there: some records are verified, others are still waiting.",
+           "pending": "We couldn't see all the records yet. DNS changes can take from a few minutes up to a few hours.",
+           }.get(out["status"], out["message"])
+    return jsonify({"domain": public_domain(d, domain_addresses(d)), "message": msg})
 
 
 @domains_bp.delete("/<domain_id>")
@@ -182,6 +334,11 @@ def remove_domain(domain_id):
     d = find_domain(domain_id)
     if d is None:
         return error("Domain not found.", 404)
+    if d.get("resend_id"):
+        try:
+            delete_resend_domain(d["resend_id"])  # frees the slot in our Resend account
+        except ResendError:
+            pass
     addresses.delete_many({"domain_id": d["_id"]})  # its addresses go too
     domains.delete_one({"_id": d["_id"]})
     return jsonify({"ok": True})

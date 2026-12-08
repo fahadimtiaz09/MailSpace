@@ -16,6 +16,56 @@ class DnsRecord {
       );
 }
 
+/// A DNS record for sending/receiving outside email (Gmail, Outlook, …).
+class OutsideRecord {
+  final String record;   // DKIM | SPF | Receiving MX
+  final String type;     // TXT | MX | CNAME
+  final String host;
+  final String value;
+  final int? priority;
+  final String status;   // not_started | pending | verified | failed
+  final String purpose;
+
+  OutsideRecord({required this.record, required this.type, required this.host, required this.value,
+      this.priority, required this.status, required this.purpose});
+
+  bool get isVerified => status == 'verified';
+
+  factory OutsideRecord.fromJson(Map<String, dynamic> json) => OutsideRecord(
+        record: json['record'] as String? ?? '',
+        type: json['type'] as String? ?? '',
+        host: json['host'] as String? ?? '@',
+        value: json['value'] as String? ?? '',
+        priority: json['priority'] is int ? json['priority'] as int : null,
+        status: json['status'] as String? ?? 'not_started',
+        purpose: json['purpose'] as String? ?? '',
+      );
+}
+
+/// Outside email for a domain: locked | not_set_up | unavailable | failed | pending | partial | active
+class OutsideEmail {
+  final String status;
+  final bool canSend;
+  final bool canReceive;
+  final List<OutsideRecord> records;
+  final String message;
+
+  OutsideEmail({this.status = 'locked', this.canSend = false, this.canReceive = false,
+      this.records = const [], this.message = ''});
+
+  factory OutsideEmail.fromJson(Map<String, dynamic>? json) => json == null
+      ? OutsideEmail()
+      : OutsideEmail(
+          status: json['status'] as String? ?? 'locked',
+          canSend: json['can_send'] == true,
+          canReceive: json['can_receive'] == true,
+          records: (json['records'] as List? ?? [])
+              .map((r) => OutsideRecord.fromJson(r as Map<String, dynamic>))
+              .toList(),
+          message: json['message'] as String? ?? '',
+        );
+}
+
 /// An address created on a verified domain, e.g. info@yourbusiness.com
 class DomainAddress {
   final String id;
@@ -35,6 +85,7 @@ class Domain {
   final DateTime? verifiedAt;
   final List<DnsRecord> dnsRecords;
   final List<DomainAddress> addresses;
+  final OutsideEmail outside;
 
   Domain({
     required this.id,
@@ -44,7 +95,8 @@ class Domain {
     this.verifiedAt,
     this.dnsRecords = const [],
     this.addresses = const [],
-  });
+    OutsideEmail? outside,
+  }) : outside = outside ?? OutsideEmail();
 
   bool get isVerified => status == 'verified';
 
@@ -60,5 +112,6 @@ class Domain {
         addresses: (json['addresses'] as List? ?? [])
             .map((a) => DomainAddress.fromJson(a as Map<String, dynamic>))
             .toList(),
+        outside: OutsideEmail.fromJson(json['outside'] as Map<String, dynamic>?),
       );
 }
