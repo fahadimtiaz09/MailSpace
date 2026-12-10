@@ -1056,3 +1056,7 @@ code, kbd { font-family: var(--font-mono); font-size: .9em; }
 .apk-hash code { font: 500 .8rem/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--text); }
 .apk-hash .apk-hash-alt { display: block; }
 .apk-hash small { display: block; margin-top: 4px; word-break: normal; }
+.apk-hash summary { cursor: pointer; width: fit-content; color: var(--text-2); font-size: .82rem; font-weight: 600; word-break: normal; }
+.apk-hash summary:hover { color: var(--primary); }
+.apk-hash[open] summary { margin-bottom: 6px; }
+.apk-hash p { margin: 0; }
