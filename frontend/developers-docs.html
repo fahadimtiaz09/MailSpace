@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Continue with DoMailit · Developer docs</title>
+  <meta name="description" content="Add &quot;Continue with DoMailit&quot; sign-in to your website or app with standard OAuth 2.0 and OpenID Connect.">
+  <link rel="canonical" href="https://domailit.com/developers/docs">
+  <meta name="theme-color" content="#F7F9FF">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/analytics.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/oauth.css">
+</head>
+<body>
+<main class="docs">
+  <div class="docs-top">
+    <a href="/" class="brand"><svg class="logo" viewBox="0 0 42 46" aria-hidden="true" focusable="false"><path class="l-back" d="M7.5 7H22.5A17 19 0 0 1 22.5 45H7.5Z"/><path class="l-front" d="M3 3H18A17 19 0 0 1 18 41H3Z"/><path class="l-fold" d="M3.6 10.4 17.6 21.6 32.2 12.7" fill="none" stroke-width="2.7" stroke-linejoin="round"/></svg><span class="brand-text">Do<span class="brand-space">Mailit</span></span></a>
+    <nav>
+      <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="Switch theme">
+        <svg class="i i-moon" aria-hidden="true"><use href="/icons.svg#moon"/></svg>
+        <svg class="i i-sun" aria-hidden="true"><use href="/icons.svg#sun"/></svg>
+      </button>
+      <a href="/developers" class="btn btn-primary btn-sm">Get your client ID</a>
+    </nav>
+  </div>
+
+  <h1>Continue with DoMailit</h1>
+  <p class="lead">Let people sign in to your website or app with their DoMailit account in one click. It uses the same open standards as "Sign in with Google": <strong>OAuth 2.0</strong> and <strong>OpenID Connect</strong>, so most login libraries work with it out of the box.</p>
+
+  <ul class="toc">
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#register">1. Register</a></li>
+    <li><a href="#button">2. Button</a></li>
+    <li><a href="#authorize">3. Authorize</a></li>
+    <li><a href="#token">4. Token</a></li>
+    <li><a href="#userinfo">5. User info</a></li>
+    <li><a href="#examples">Full examples</a></li>
+    <li><a href="#libraries">Libraries</a></li>
+    <li><a href="#reference">Reference</a></li>
+    <li><a href="#security">Security</a></li>
+  </ul>
+
+  <h2 id="how">How it works</h2>
+  <ol class="steps">
+    <li>The person clicks <strong>Continue with DoMailit</strong> on your site.</li>
+    <li>You send them to DoMailit. They log in (if they aren't already) and press <strong>Allow</strong>.</li>
+    <li>DoMailit sends them back to your <code>redirect_uri</code> with a one-time <code>code</code>.</li>
+    <li>Your server swaps the code for an <strong>access token</strong> and an <strong>ID token</strong>.</li>
+    <li>You read their name and email from <code>/oauth/userinfo</code> and sign them in to your app.</li>
+  </ol>
+  <div class="box">
+    <strong>What you can get:</strong> a stable user ID, their name, username, profile picture and DoMailit email address, only after they press Allow.
+    <strong>What you can never get:</strong> their emails, contacts or password, or permission to send email as them.
+  </div>
+
+  <h2 id="register">1. Register your app</h2>
+  <p>Open the <a href="/developers">Developer portal</a> (you need a regular DoMailit account) and press <strong>New app</strong>. Enter:</p>
+  <ul>
+    <li><strong>App name</strong> and <strong>website</strong>: shown to people on the Allow screen.</li>
+    <li><strong>Redirect URIs</strong>: the exact addresses DoMailit may send people back to, for example <code>https://yourapp.com/auth/domailit/callback</code>. <code>http://localhost</code> is allowed for testing.</li>
+    <li><strong>App type</strong>: <em>Web app with a server</em> gets a <code>client_secret</code>. <em>Browser or mobile app only</em> gets no secret and must use PKCE.</li>
+  </ul>
+  <p>You get a <code>client_id</code> (like <code>dm_3f9a…</code>) and, for server apps, a <code>client_secret</code> (like <code>dmcs_…</code>). The secret is shown once. Keep it in an environment variable on your server, never in browser or app code.</p>
+
+  <h2 id="button">2. Add the button</h2>
+  <p>Use the official button so people recognise it. Pick white, dark or blue.</p>
+  <div class="button-preview">
+    <a class="dm-signin" href="#button"><svg viewBox="0 0 42 46" aria-hidden="true"><path fill="#0B1F3A" d="M7.5 7H22.5A17 19 0 0 1 22.5 45H7.5Z"/><path fill="#2563EB" d="M3 3H18A17 19 0 0 1 18 41H3Z"/><path d="M3.6 10.4 17.6 21.6 32.2 12.7" fill="none" stroke="#fff" stroke-width="2.7" stroke-linejoin="round"/></svg>Continue with DoMailit</a>
+    <a class="dm-signin dm-dark" href="#button"><svg viewBox="0 0 42 46" aria-hidden="true"><path fill="#BFD3FF" d="M7.5 7H22.5A17 19 0 0 1 22.5 45H7.5Z"/><path fill="#2563EB" d="M3 3H18A17 19 0 0 1 18 41H3Z"/><path d="M3.6 10.4 17.6 21.6 32.2 12.7" fill="none" stroke="#fff" stroke-width="2.7" stroke-linejoin="round"/></svg>Continue with DoMailit</a>
+    <a class="dm-signin dm-blue" href="#button"><svg viewBox="0 0 42 46" aria-hidden="true"><path fill="#0B1F3A" d="M7.5 7H22.5A17 19 0 0 1 22.5 45H7.5Z"/><path fill="#fff" d="M3 3H18A17 19 0 0 1 18 41H3Z"/><path d="M3.6 10.4 17.6 21.6 32.2 12.7" fill="none" stroke="#2563EB" stroke-width="2.7" stroke-linejoin="round"/></svg>Continue with DoMailit</a>
+  </div>
+  <p>Copy this into your page. The link goes to <strong>your own</strong> server route, which then sends people to DoMailit (step 3).</p>
+<pre><code>&lt;a class="dm-signin" href="/auth/domailit"&gt;
+  &lt;svg viewBox="0 0 42 46" aria-hidden="true"&gt;
+    &lt;path fill="#0B1F3A" d="M7.5 7H22.5A17 19 0 0 1 22.5 45H7.5Z"/&gt;
+    &lt;path fill="#2563EB" d="M3 3H18A17 19 0 0 1 18 41H3Z"/&gt;
+    &lt;path d="M3.6 10.4 17.6 21.6 32.2 12.7" fill="none" stroke="#fff" stroke-width="2.7" stroke-linejoin="round"/&gt;
+  &lt;/svg&gt;
+  Continue with DoMailit
+&lt;/a&gt;
+
+&lt;style&gt;
+  .dm-signin {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 44px; padding: 0 18px; border-radius: 10px;
+    border: 1px solid #D0D9E8; background: #fff; color: #0B1F3A;
+    font: 600 15px/1 system-ui, sans-serif; text-decoration: none;
+  }
+  .dm-signin:hover { background: #F3F7FF; }
+  .dm-signin svg { width: 20px; height: 22px; }
+  /* Dark version: background #0B1F3A, color #fff, first path fill #BFD3FF */
+&lt;/style&gt;</code></pre>
+  <p>Please don't change the logo's shape or colors, and keep the words "Continue with DoMailit" or "Sign in with DoMailit".</p>
+
+  <h2 id="authorize">3. Send people to DoMailit</h2>
+  <p>When they click the button, redirect them to:</p>
+<pre><code>https://domailit.com/oauth/authorize
+  ?client_id=YOUR_CLIENT_ID
+  &amp;redirect_uri=https://yourapp.com/auth/domailit/callback
+  &amp;response_type=code
+  &amp;scope=openid profile email
+  &amp;state=RANDOM_VALUE_YOU_SAVED
+  &amp;code_challenge=PKCE_CHALLENGE
+  &amp;code_challenge_method=S256</code></pre>
+  <table>
+    <tr><th>Parameter</th><th>Required</th><th>Meaning</th></tr>
+    <tr><td><code>client_id</code></td><td>Yes</td><td>From the Developer portal.</td></tr>
+    <tr><td><code>redirect_uri</code></td><td>Yes*</td><td>Must exactly match one you registered. (*Can be left out if you registered only one.)</td></tr>
+    <tr><td><code>response_type</code></td><td>Yes</td><td>Always <code>code</code>.</td></tr>
+    <tr><td><code>scope</code></td><td>Yes</td><td>Space-separated. Must include <code>openid</code>. Add <code>profile</code> and/or <code>email</code>.</td></tr>
+    <tr><td><code>state</code></td><td>Strongly recommended</td><td>A random value you save in the person's session and check when they come back. Stops CSRF attacks.</td></tr>
+    <tr><td><code>code_challenge</code></td><td>Yes for public apps</td><td>PKCE: base64url(SHA-256(code_verifier)). Recommended for every app.</td></tr>
+    <tr><td><code>code_challenge_method</code></td><td>With PKCE</td><td>Always <code>S256</code>.</td></tr>
+    <tr><td><code>nonce</code></td><td>Optional</td><td>Copied into the ID token so you can check it.</td></tr>
+    <tr><td><code>prompt</code></td><td>Optional</td><td><code>consent</code> shows the Allow screen again; <code>none</code> never shows a screen and returns an error if the person isn't signed in or hasn't allowed your app yet.</td></tr>
+  </table>
+  <p>If they press Allow, DoMailit sends them to:</p>
+<pre><code>https://yourapp.com/auth/domailit/callback?code=ONE_TIME_CODE&amp;state=YOUR_STATE&amp;iss=https://domailit.com</code></pre>
+  <p>If they press Cancel you get <code>?error=access_denied&amp;state=…</code>. People who already allowed your app go straight back without seeing the screen again.</p>
+
+  <h2 id="token">4. Swap the code for tokens (on your server)</h2>
+  <p>The code works once and for 10 minutes.</p>
+<pre><code>curl -X POST https://domailit.com/oauth/token \
+  -d grant_type=authorization_code \
+  -d code=ONE_TIME_CODE \
+  -d redirect_uri=https://yourapp.com/auth/domailit/callback \
+  -d client_id=YOUR_CLIENT_ID \
+  -d client_secret=YOUR_CLIENT_SECRET \
+  -d code_verifier=YOUR_PKCE_VERIFIER</code></pre>
+  <p>You can also send the client ID and secret as HTTP Basic auth. Public apps send no <code>client_secret</code>, only <code>code_verifier</code>. The answer:</p>
+<pre><code>{
+  "access_token": "dmat_…",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "openid profile email",
+  "id_token": "eyJhbGciOiJSUzI1NiIs…"
+}</code></pre>
+
+  <h2 id="userinfo">5. Get the person's details</h2>
+<pre><code>curl https://domailit.com/oauth/userinfo \
+  -H "Authorization: Bearer dmat_…"</code></pre>
+<pre><code>{
+  "sub": "9c1e5f0b7a2d4e8f9c1e5f0b7a2d4e8f",
+  "name": "Emma Clarke",
+  "preferred_username": "emma",
+  "picture": "https://domailit.com/oauth/picture/…",
+  "email": "emma@domailit.com",
+  "email_verified": true
+}</code></pre>
+  <p><strong>Use <code>sub</code> as the user's ID in your database</strong>, not the email. <code>sub</code> never changes for your app. It is different for every app, so apps can't match up their users with each other.</p>
+  <p>The same details are inside the <code>id_token</code> (a JWT signed with RS256). If you read them from there, check the signature with the keys at <code>/oauth/jwks</code>, and check <code>iss</code>, <code>aud</code> (your client ID), <code>exp</code> and <code>nonce</code>. Calling <code>/oauth/userinfo</code> is simpler and just as safe.</p>
+
+  <h2 id="examples">Full examples</h2>
+  <p>A complete sign-in in about 40 lines, with <code>state</code> and PKCE. Replace <code>yourapp.com</code> and set the environment variables.</p>
+  <div class="tabs" role="tablist" aria-label="Language">
+    <button type="button" role="tab" aria-selected="true" data-tab="node">Node.js (Express)</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="python">Python (Flask)</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="php">PHP</button>
+  </div>
+<pre data-panel="node"><code>// npm install express express-session   (Node 18+)
+import express from "express";
+import session from "express-session";
+import crypto from "node:crypto";
+
+const app = express();
+app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false }));
+
+const DOMAILIT = "https://domailit.com";
+const CLIENT_ID = process.env.DOMAILIT_CLIENT_ID;
+const CLIENT_SECRET = process.env.DOMAILIT_CLIENT_SECRET;
+const REDIRECT_URI = "https://yourapp.com/auth/domailit/callback";
+
+// The button links here
+app.get("/auth/domailit", (req, res) =&gt; {
+  const state = crypto.randomBytes(16).toString("hex");
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+  req.session.oauth = { state, verifier };
+
+  const url = new URL(DOMAILIT + "/oauth/authorize");
+  url.search = new URLSearchParams({
+    client_id: CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: "code",
+    scope: "openid profile email", state,
+    code_challenge: challenge, code_challenge_method: "S256",
+  });
+  res.redirect(url.toString());
+});
+
+// DoMailit sends people back here
+app.get("/auth/domailit/callback", async (req, res) =&gt; {
+  const saved = req.session.oauth;
+  delete req.session.oauth;
+  if (req.query.error) return res.status(400).send("Sign-in was cancelled.");
+  if (!saved || req.query.state !== saved.state) return res.status(400).send("Invalid state.");
+
+  const tokenRes = await fetch(DOMAILIT + "/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code", code: req.query.code, redirect_uri: REDIRECT_URI,
+      client_id: CLIENT_ID, client_secret: CLIENT_SECRET, code_verifier: saved.verifier,
+    }),
+  });
+  const tokens = await tokenRes.json();
+  if (!tokenRes.ok) return res.status(400).send(tokens.error_description);
+
+  const userRes = await fetch(DOMAILIT + "/oauth/userinfo", {
+    headers: { Authorization: "Bearer " + tokens.access_token },
+  });
+  const user = await userRes.json();
+  req.session.user = { id: user.sub, name: user.name, email: user.email };
+  res.redirect("/");
+});
+
+app.listen(3000);</code></pre>
+<pre data-panel="python" hidden><code># pip install flask requests
+import base64, hashlib, os, secrets
+from urllib.parse import urlencode
+
+import requests
+from flask import Flask, abort, redirect, request, session
+
+app = Flask(__name__)
+app.secret_key = os.environ["SESSION_SECRET"]
+
+DOMAILIT = "https://domailit.com"
+CLIENT_ID = os.environ["DOMAILIT_CLIENT_ID"]
+CLIENT_SECRET = os.environ["DOMAILIT_CLIENT_SECRET"]
+REDIRECT_URI = "https://yourapp.com/auth/domailit/callback"
+
+
+@app.get("/auth/domailit")  # the button links here
+def login_with_domailit():
+    state = secrets.token_urlsafe(16)
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    session["oauth"] = {"state": state, "verifier": verifier}
+    return redirect(f"{DOMAILIT}/oauth/authorize?" + urlencode({
+        "client_id": CLIENT_ID, "redirect_uri": REDIRECT_URI, "response_type": "code",
+        "scope": "openid profile email", "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256",
+    }))
+
+
+@app.get("/auth/domailit/callback")  # DoMailit sends people back here
+def domailit_callback():
+    saved = session.pop("oauth", None)
+    if request.args.get("error"):
+        return "Sign-in was cancelled.", 400
+    if not saved or request.args.get("state") != saved["state"]:
+        abort(400)
+
+    tokens = requests.post(f"{DOMAILIT}/oauth/token", data={
+        "grant_type": "authorization_code", "code": request.args.get("code"),
+        "redirect_uri": REDIRECT_URI, "client_id": CLIENT_ID,
+        "client_secret": CLIENT_SECRET, "code_verifier": saved["verifier"],
+    }, timeout=10).json()
+    if "access_token" not in tokens:
+        return tokens.get("error_description", "Sign-in failed."), 400
+
+    user = requests.get(f"{DOMAILIT}/oauth/userinfo", timeout=10,
+                        headers={"Authorization": "Bearer " + tokens["access_token"]}).json()
+    session["user"] = {"id": user["sub"], "name": user.get("name"), "email": user.get("email")}
+    return redirect("/")</code></pre>
+<pre data-panel="php" hidden><code>&lt;?php
+// login.php — the button links here
+session_start();
+$state = bin2hex(random_bytes(16));
+$verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+$challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+$_SESSION['oauth'] = ['state' =&gt; $state, 'verifier' =&gt; $verifier];
+
+header('Location: https://domailit.com/oauth/authorize?' . http_build_query([
+    'client_id' =&gt; getenv('DOMAILIT_CLIENT_ID'),
+    'redirect_uri' =&gt; 'https://yourapp.com/callback.php',
+    'response_type' =&gt; 'code',
+    'scope' =&gt; 'openid profile email',
+    'state' =&gt; $state,
+    'code_challenge' =&gt; $challenge,
+    'code_challenge_method' =&gt; 'S256',
+]));
+exit;
+
+&lt;?php
+// callback.php — DoMailit sends people back here
+session_start();
+$saved = $_SESSION['oauth'] ?? null;
+unset($_SESSION['oauth']);
+if (isset($_GET['error'])) exit('Sign-in was cancelled.');
+if (!$saved || !hash_equals($saved['state'], $_GET['state'] ?? '')) {
+    http_response_code(400);
+    exit('Invalid state.');
+}
+
+$ch = curl_init('https://domailit.com/oauth/token');
+curl_setopt_array($ch, [
+    CURLOPT_POST =&gt; true,
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_POSTFIELDS =&gt; http_build_query([
+        'grant_type' =&gt; 'authorization_code',
+        'code' =&gt; $_GET['code'] ?? '',
+        'redirect_uri' =&gt; 'https://yourapp.com/callback.php',
+        'client_id' =&gt; getenv('DOMAILIT_CLIENT_ID'),
+        'client_secret' =&gt; getenv('DOMAILIT_CLIENT_SECRET'),
+        'code_verifier' =&gt; $saved['verifier'],
+    ]),
+]);
+$tokens = json_decode(curl_exec($ch), true);
+if (empty($tokens['access_token'])) exit($tokens['error_description'] ?? 'Sign-in failed.');
+
+$ch = curl_init('https://domailit.com/oauth/userinfo');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer ' . $tokens['access_token']],
+]);
+$user = json_decode(curl_exec($ch), true);
+
+$_SESSION['user'] = ['id' =&gt; $user['sub'], 'name' =&gt; $user['name'] ?? '', 'email' =&gt; $user['email'] ?? ''];
+header('Location: /');</code></pre>
+
+  <h2 id="libraries">Using a login library</h2>
+  <p>DoMailit publishes a standard discovery document, so any OpenID Connect library can set itself up from the issuer <code>https://domailit.com</code>. Example with <strong>Auth.js (NextAuth)</strong>:</p>
+<pre><code>// auth.ts
+import NextAuth from "next-auth";
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  providers: [{
+    id: "domailit",
+    name: "DoMailit",
+    type: "oidc",
+    issuer: "https://domailit.com",
+    clientId: process.env.AUTH_DOMAILIT_ID,
+    clientSecret: process.env.AUTH_DOMAILIT_SECRET,
+    authorization: { params: { scope: "openid profile email" } },
+  }],
+});
+// Register this redirect URI: https://yourapp.com/api/auth/callback/domailit</code></pre>
+  <p>The same works with Passport (<code>openid-client</code>), Python Authlib, Laravel and Spring Security: give them the issuer, client ID and secret.</p>
+
+  <h2 id="reference">Reference</h2>
+  <table>
+    <tr><th>What</th><th>Address</th></tr>
+    <tr><td>Discovery</td><td><code>https://domailit.com/.well-known/openid-configuration</code></td></tr>
+    <tr><td>Authorize</td><td><code>GET https://domailit.com/oauth/authorize</code></td></tr>
+    <tr><td>Token</td><td><code>POST https://domailit.com/oauth/token</code></td></tr>
+    <tr><td>User info</td><td><code>GET https://domailit.com/oauth/userinfo</code></td></tr>
+    <tr><td>Revoke a token</td><td><code>POST https://domailit.com/oauth/revoke</code> (<code>token</code> + client auth)</td></tr>
+    <tr><td>Signing keys (JWKS)</td><td><code>https://domailit.com/oauth/jwks</code></td></tr>
+  </table>
+  <h3>Scopes and what they return</h3>
+  <table>
+    <tr><th>Scope</th><th>Fields</th></tr>
+    <tr><td><code>openid</code> (required)</td><td><code>sub</code>: the person's ID for your app</td></tr>
+    <tr><td><code>profile</code></td><td><code>name</code>, <code>preferred_username</code>, <code>picture</code> (only if they have one)</td></tr>
+    <tr><td><code>email</code></td><td><code>email</code>, <code>email_verified</code> (always <code>true</code>: it's their own DoMailit mailbox)</td></tr>
+  </table>
+  <h3>Errors</h3>
+  <table>
+    <tr><th>Error</th><th>What to do</th></tr>
+    <tr><td><code>access_denied</code></td><td>The person pressed Cancel. Show your normal login page.</td></tr>
+    <tr><td><code>invalid_client</code></td><td>Wrong <code>client_id</code> or <code>client_secret</code>.</td></tr>
+    <tr><td><code>invalid_grant</code></td><td>The code is wrong, expired, already used, or <code>redirect_uri</code>/<code>code_verifier</code> don't match. Start the sign-in again.</td></tr>
+    <tr><td><code>invalid_scope</code></td><td>Include <code>openid</code>; only <code>openid profile email</code> exist.</td></tr>
+    <tr><td><code>login_required</code>, <code>consent_required</code></td><td>Only with <code>prompt=none</code>. Send them again without it.</td></tr>
+    <tr><td><code>invalid_token</code></td><td>The access token expired (after 1 hour) or the person removed your app. Sign them in again.</td></tr>
+  </table>
+  <p>Access tokens last 1 hour. There are no refresh tokens: "Continue with DoMailit" is for signing in, so keep your own session after the first sign-in.</p>
+
+  <h2 id="security">Security checklist</h2>
+  <ul>
+    <li>Always send and check <code>state</code>.</li>
+    <li>Use PKCE (<code>S256</code>), even if you have a client secret.</li>
+    <li>Keep the <code>client_secret</code> on your server only. If it leaks, press <strong>New client secret</strong> in the portal.</li>
+    <li>Register exact redirect URIs. DoMailit never sends people anywhere else.</li>
+    <li>Save users by <code>sub</code>, not by email.</li>
+    <li>Never ask people for their DoMailit password on your own site.</li>
+    <li>Don't name your app so it looks like it's made by DoMailit.</li>
+  </ul>
+  <p>People can see and remove every app they allowed in <strong>Settings → Connected apps</strong>. Found a security problem? Write to <a href="mailto:security@domailit.com">security@domailit.com</a>.</p>
+
+  <p class="hint" style="margin-top:48px; padding-top:20px; border-top:1px solid var(--border)">
+    <a href="/">DoMailit</a> · <a href="/developers">Developer portal</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
+  </p>
+</main>
+<script src="/api.js"></script>
+<script src="/ui.js"></script>
+<script src="/developers-docs.js"></script>
+</body>
+</html>

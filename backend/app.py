@@ -22,6 +22,7 @@ from routes.messages import messages_bp
 from routes.push import init_push_indexes, push_bp
 from routes.premium import init_premium_indexes, premium_bp
 from routes.twofa import twofa_bp
+from routes.oauth import init_oauth_indexes, oauth_bp
 from routes.safety import init_safety_indexes, safety_bp
 from headers import add_security_headers
 from security import csrf_protect, set_csrf_cookie
@@ -87,6 +88,22 @@ def create_app():
     app.register_blueprint(safety_bp)
     app.register_blueprint(premium_bp)
     app.register_blueprint(twofa_bp)
+    app.register_blueprint(oauth_bp)  # "Continue with DoMailit" (OAuth 2.0 / OpenID Connect)
+
+    # "Continue with DoMailit": the Allow screen, the developer portal and its docs
+    @app.route("/oauth/consent")
+    def oauth_consent():
+        response = send_from_directory(Config.FRONTEND_DIR, "oauth-consent.html")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.route("/developers")
+    def developers():
+        return send_from_directory(Config.FRONTEND_DIR, "developers.html")
+
+    @app.route("/developers/docs")
+    def developers_docs():
+        return send_from_directory(Config.FRONTEND_DIR, "developers-docs.html")
 
     @app.route("/")
     def home():
@@ -163,7 +180,7 @@ def create_app():
         return jsonify([{
             "packageFamilyName": Config.WINDOWS_PACKAGE_FAMILY,
             "paths": ["*"],
-            "excludePaths": ["/api/*", "/.well-known/*"],
+            "excludePaths": ["/api/*", "/.well-known/*", "/oauth/*"],
         }])
 
     @app.route("/api/health")
@@ -196,6 +213,7 @@ try:
     init_push_indexes()
     init_safety_indexes()
     init_premium_indexes()
+    init_oauth_indexes()
     print("[OK] Connected to MongoDB. Indexes are ready.")
     import crypto
     print("[OK] Email encryption at rest: ON (AES-256-GCM, HMAC-SHA-256 search)" if crypto.ENABLED

@@ -120,6 +120,8 @@ def delete_account_data(user):
     push_subscriptions.delete_many({"user_id": uid})
     reports.update_many({"reporter_id": uid}, {"$set": {"reporter_id": None, "reporter_email": None}})
     remove_avatar_file(user)
+    from routes.oauth import delete_user_oauth
+    delete_user_oauth(uid)  # their developer apps, and apps' access to this account
 
     users.replace_one({"_id": uid}, {
         "username": user["username"],

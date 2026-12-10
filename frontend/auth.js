@@ -36,6 +36,22 @@ document.querySelectorAll(".pw-toggle").forEach((button) => {
 // The accounts already signed in on this browser stay signed in.
 const addingAccount = new URLSearchParams(location.search).get("add") === "1";
 
+// "Continue with DoMailit" on another website: after logging in, go back to the
+// app's sign-in (/oauth/authorize only, so this link can't send people anywhere else).
+const nextParam = new URLSearchParams(location.search).get("next") || "";
+const afterLogin = /^\/oauth\/authorize\?/.test(nextParam) ? nextParam : "/inbox";
+if (afterLogin !== "/inbox") {
+  const card = document.querySelector(".auth-card");
+  const lead = card?.querySelector("p.muted");
+  if (lead && !addingAccount) lead.textContent = "Use your DoMailit account to continue to the app you came from.";
+  document.querySelectorAll('a[href^="/signup.html"], a[href^="/login.html"]').forEach((a) => {
+    const url = new URL(a.getAttribute("href"), location.origin);
+    if (addingAccount) url.searchParams.set("add", "1");
+    url.searchParams.set("next", afterLogin);
+    a.href = url.pathname + url.search;
+  });
+}
+
 if (addingAccount) {
   const card = document.querySelector(".auth-card");
   const title = card?.querySelector("h1");
@@ -81,7 +97,7 @@ if (loginForm) {
         showTwoFactorStep();
         return;
       }
-      window.location.href = "/inbox";
+      window.location.href = afterLogin;
     } catch (err) {
       setBusy(button, false);
       showMessage(err.message);
@@ -128,7 +144,7 @@ if (twofaForm) {
       if (data && typeof data.backup_codes_left === "number") {
         sessionStorage.setItem("dm_backup_left", String(data.backup_codes_left));
       }
-      window.location.href = "/inbox";
+      window.location.href = afterLogin;
     } catch (err) {
       setBusy(button, false);
       markInvalid(twofaForm.elements.code, true);
@@ -270,7 +286,7 @@ if (signupForm) {
       });
       if (window.gtag) window.gtag("event", "sign_up", { method: accountType });  // counted in Google Analytics
       showMessage("Account created. Opening your inbox…", "success");
-      setTimeout(() => (window.location.href = "/inbox"), 700);
+      setTimeout(() => (window.location.href = afterLogin), 700);
     } catch (err) {
       setBusy(button, false);
       showMessage(err.message);
@@ -348,9 +364,9 @@ function termsDialog() {
   });
 }
 
-// If the user is already logged in, skip these pages and open the inbox
+// If the user is already logged in, skip these pages (open the inbox, or go back to the app)
 if ((loginForm || signupForm) && !addingAccount) {
   api("/api/auth/me")
-    .then(() => (window.location.href = "/inbox"))
+    .then(() => (window.location.href = afterLogin))
     .catch(() => {}); // not logged in — stay here
 }

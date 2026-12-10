@@ -1,6 +1,7 @@
 """auth.py — signup, login, logout, current user."""
 import re
 import secrets
+import time
 from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, request, session
@@ -88,6 +89,7 @@ def start_session(user, add=False):
     session["accounts"] = ([user_id] + keep)[:MAX_ACCOUNTS]
     session["user_id"] = user_id
     session["sv"] = versions
+    session["login_at"] = int(time.time())  # "auth_time" for Continue with DoMailit
     remember_session_version(user)  # a later password change signs this device out
 
 

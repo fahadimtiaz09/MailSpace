@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/calls.css">
+  <link rel="stylesheet" href="/oauth.css">
 </head>
 <body class="app-page" data-page="settings">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -43,6 +44,7 @@
             <a href="#apps">Apps</a>
             <a href="#privacy">Privacy</a>
             <a href="#blocked">Blocked addresses</a>
+            <a href="#connected-apps">Connected apps</a>
             <a href="#security">Security</a>
             <a href="#delete-account">Delete account</a>
           </nav>
@@ -210,6 +212,20 @@
                 <input id="blocked-email" class="input" type="email" placeholder="name@example.com" aria-label="Email address to block" autocomplete="off" spellcheck="false">
                 <button type="submit" class="btn">Block</button>
               </form>
+            </section>
+
+            <!-- Connected apps ("Continue with DoMailit") -->
+            <section id="connected-apps" class="panel surface" aria-labelledby="connected-apps-title">
+              <div class="panel-head">
+                <div>
+                  <h2 id="connected-apps-title">Connected apps</h2>
+                  <p>Websites and apps you signed in to with "Continue with DoMailit". They can't read your emails.</p>
+                </div>
+                <a class="btn btn-sm" href="/developers">Developers</a>
+              </div>
+              <ul id="connected-list" class="list-plain from-list blocked-list">
+                <li><span class="skeleton" style="width:50%;height:14px"></span></li>
+              </ul>
             </section>
 
             <!-- Security -->

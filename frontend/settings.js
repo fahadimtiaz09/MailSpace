@@ -995,3 +995,47 @@ async function checkPaymentReturn() {
 }
 
 Shell.userReady.then(async () => { await checkPaymentReturn(); renderPlan(); }).catch(() => {});
+
+// ---------- Connected apps ("Continue with DoMailit") ----------
+async function renderConnectedApps() {
+  const list = document.getElementById("connected-list");
+  try {
+    const data = await api("/api/oauth/grants");
+    list.replaceChildren();
+    if (!data.apps.length) {
+      list.append(el("li", "sub", "You haven't signed in to any apps with DoMailit."));
+      return;
+    }
+    data.apps.forEach((app) => {
+      const li = el("li");
+      const badge = el("span", "consent-app", (app.name.trim()[0] || "?").toUpperCase());
+      badge.style.cssText = "width:30px;height:30px;border-radius:9px;font-size:.85rem;flex:none";
+      const text = el("span", "grow truncate");
+      text.style.cssText = "display:grid;min-width:0";
+      const sees = app.scopes.map((s) => ({ openid: "ID", profile: "name and picture", email: "email address" })[s.name] || s.name);
+      text.append(el("strong", "truncate", app.name),
+        el("small", "truncate", new URL(app.website).hostname + " · " + (sees.filter((s) => s !== "ID").length ? "sees your " + sees.filter((s) => s !== "ID").join(" and ") : "knows it's you") +
+          (app.last_used_at ? " · last used " + formatDate(app.last_used_at) : "")));
+      const remove = el("button", "btn btn-sm", "Remove access");
+      remove.type = "button";
+      remove.addEventListener("click", async () => {
+        const ok = await confirmDialog({
+          title: "Remove " + app.name + "?",
+          message: app.name + " will no longer get your details. Next time you use it, it will ask you again.",
+          confirmText: "Remove access", danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api("/api/oauth/grants/" + encodeURIComponent(app.client_id), { method: "DELETE" });
+          toast(app.name + " can no longer use your account.", "success");
+          renderConnectedApps();
+        } catch (err) { toast(err.message, "error"); }
+      });
+      li.append(badge, text, remove);
+      list.append(li);
+    });
+  } catch (err) {
+    list.replaceChildren(el("li", null, err.message));
+  }
+}
+Shell.userReady.then(renderConnectedApps).catch(() => {});

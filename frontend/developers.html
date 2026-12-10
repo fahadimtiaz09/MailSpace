@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Developers · DoMailit</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F7F9FF">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script src="/pwa.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/calls.css">
+  <link rel="stylesheet" href="/oauth.css">
+</head>
+<body class="app-page" data-page="developers">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app">
+    <header id="topbar"></header>
+    <aside id="sidebar"></aside>
+
+    <main id="main" class="main main-scroll" tabindex="-1">
+      <div class="page-wrap">
+        <div class="page-head">
+          <div>
+            <h1>Developers</h1>
+            <p>Add "Continue with DoMailit" to your website or app. People sign in with their DoMailit account in one click.</p>
+          </div>
+          <a class="btn" href="/developers/docs" target="_blank" rel="noopener">
+            <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#file"/></svg> Read the docs
+          </a>
+        </div>
+
+        <section class="panel surface" aria-labelledby="apps-title" style="margin-bottom:18px">
+          <div class="panel-head">
+            <div>
+              <h2 id="apps-title">Your apps</h2>
+              <p id="apps-note">Each app gets its own client ID. Keep the client secret on your server only.</p>
+            </div>
+            <button id="new-app-btn" class="btn btn-primary btn-sm" type="button">
+              <svg class="i i-sm" aria-hidden="true"><use href="/icons.svg#plus"/></svg> New app
+            </button>
+          </div>
+          <div id="dev-apps" class="dev-apps">
+            <span class="skeleton" style="width:60%;height:14px"></span>
+          </div>
+        </section>
+
+        <section class="panel surface" aria-labelledby="quick-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="quick-title">Endpoints</h2>
+              <p>Any OpenID Connect library can set itself up from the discovery address.</p>
+            </div>
+          </div>
+          <dl class="dev-kv" id="endpoints"></dl>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/api.js"></script>
+  <script src="/ui.js"></script>
+  <script src="/shell.js"></script>
+  <script src="/push.js"></script>
+  <script src="/calls.js"></script>
+  <script src="/developers.js"></script>
+</body>
+</html>
